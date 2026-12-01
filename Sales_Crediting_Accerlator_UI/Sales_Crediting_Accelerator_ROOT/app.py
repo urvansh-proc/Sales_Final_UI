@@ -11,14 +11,19 @@ import streamlit as st
 from backend.app_state import start_new_run
 from backend.config_manager import (
     CHECK_FILES, LEGACY_RULES, LOGIC, QUARTERS, default_config, get_config,
-    period_is_valid, save_config,
+    needed_file_ids, period_is_valid, save_config,
 )
 from backend.data_profile import (
     get_profile, period_options, product_options, profile_problems, territory_options,
 )
+from backend.upload_manager import UploadProblem, save_upload, upload_id_of
+from config.required_columns import REQUIRED_COLUMNS
+from config.required_files import REQUIRED_FILES
 
 files = st.session_state.get("uploaded_files", {})
 mapping = st.session_state.get("column_mapping", {})
+versions = st.session_state.setdefault("upload_key_version", {})
+FILES_BY_ID = {f["id"]: f for f in REQUIRED_FILES}
 profile = get_profile(files, mapping)
 
 # ------------------------------------------------------------------ title + new run
@@ -130,6 +135,37 @@ def _split_count(selected, options):
     return f"{len(selected)} selected" if selected else (f"All ({len(options)})" if options else "All")
 
 
+def _file_picker(file_id: str) -> None:
+    """Upload box shown under an eligibility check that is switched on."""
+    spec_f = FILES_BY_ID[file_id]
+    picked = st.file_uploader(
+        f"Upload the {spec_f['display_name']} file", type=spec_f["extensions"],
+        key=f"{file_id}_{versions.get(file_id, 0)}",
+    )
+    needs = ", ".join(REQUIRED_COLUMNS.get(file_id, {}).get("required_columns", []))
+    if needs:
+        st.caption(f"Columns needed: {needs}. You map them on the Data & mapping page.")
+
+    if picked is not None:
+        previous = files.get(file_id)
+        if previous is None or previous.get("upload_id") != upload_id_of(picked):
+            try:
+                with st.spinner(f"Saving {picked.name} to the Volume…"):
+                    save_upload(file_id, picked, files, mapping)
+            except UploadProblem as exc:
+                st.error(f"❌ {exc}")
+            except Exception as exc:
+                files.pop(file_id, None)
+                st.error(f"❌ Could not save {picked.name}: {exc}")
+
+    info = files.get(file_id)
+    if info and info.get("path"):
+        html(f'<div class="sc-status ok">✓ <b>{escape(str(info["filename"]))}</b> · '
+             f'{int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
+    else:
+        html('<div class="sc-status">Waiting for file</div>')
+
+
 main, side = st.columns([3.1, 1.1], gap="large")
 
 with main:
@@ -166,13 +202,14 @@ with main:
 
     # 03 eligibility
     section("03", "Eligibility checks",
-            "Turn on the checks that apply to this plan. Each check uses one of the uploaded files.")
+            "Turn on the checks that apply to this plan. Specialty and Customer list ask for their file here.")
 
     def _check(label, key, file_id, help_text):
-        uploaded = bool(files.get(file_id, {}).get("path"))
         value = st.toggle(label, key=key, help=help_text, on_change=_dirty)
-        if value and not uploaded:
-            st.caption(f"⚠ Needs the {file_id.replace('_', ' ')} file, which is not uploaded yet.")
+        if value and FILES_BY_ID[file_id].get("upload_on") == "configure":
+            _file_picker(file_id)            # the file is added right here
+        elif value and not files.get(file_id, {}).get("path"):
+            st.caption(f"⚠ Needs the {file_id.replace('_', ' ')} file: upload it on the Data & mapping page.")
         return value
 
     spec = _check("Specialty qualification", "cfg_spec", CHECK_FILES["speciality_check"],
@@ -223,7 +260,8 @@ with main:
 
 with side:
     plpd = profile.get("plpd") or {}
-    uploaded_n = sum(1 for f in files.values() if f.get("path"))
+    needed_ids = needed_file_ids({"speciality_check": spec, "customer_list": cust})
+    uploaded_n = sum(1 for fid in needed_ids if files.get(fid, {}).get("path"))
     rows = [
         ("Period", f"{quarter} {escape(str(year)) or '—'}" if year else "Not set"),
         ("Product scope", escape(", ".join(products)) if products else "All products"),
@@ -233,7 +271,7 @@ with side:
         ("Distribution", "Enabled" if dist else "Off"),
     ]
     body = "".join(f'<div class="row"><span>{k}</span><span>{v}</span></div>' for k, v in rows)
-    data_rows = f'<div class="row"><span>Files uploaded</span><span>{uploaded_n}</span></div>'
+    data_rows = f'<div class="row"><span>Files uploaded</span><span>{uploaded_n}/{len(needed_ids)}</span></div>'
     if plpd.get("date_min"):
         data_rows += f'<div class="row"><span>Data range</span><span>{plpd["date_min"]} → {plpd["date_max"]}</span></div>'
     html(
