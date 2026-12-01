@@ -37,7 +37,11 @@ REQUIRED_FILES = [
         "target_table": "stg_exclusion_list_v2",
         "extensions": ["csv", "xlsx"],
         "required": True,
-        "description": "Exclusion records"
+        "description": "Exclusion records",
+        # Uploaded on the Configure page when this check is switched on;
+        # only required while the check is on.
+        "upload_on": "configure",
+        "enabled_by": "customer_list"
     },
     {
         "id": "app_speciality",
@@ -45,7 +49,11 @@ REQUIRED_FILES = [
         "target_table": "dim_app_spec_v2",
         "extensions": ["csv", "xlsx"],
         "required": True,
-        "description": "Application speciality mapping"
+        "description": "Application speciality mapping",
+        # Uploaded on the Configure page when this check is switched on;
+        # only required while the check is on.
+        "upload_on": "configure",
+        "enabled_by": "speciality_check"
     },
     {
         "id": "distribution",
