@@ -4,6 +4,7 @@ import streamlit as st
 
 from backend.databricks_client import upload_json
 from backend.data_profile import period_options
+from config.required_files import REQUIRED_FILES
 from config.settings import CONFIG_PATH
 
 QUARTERS = ["Q1", "Q2", "Q3", "Q4"]   # calendar quarters (structure, not data)
@@ -16,6 +17,15 @@ CHECK_FILES = {
     "customer_list": "exclusion_list",
     "distribution": "distribution",
 }
+
+
+def needed_file_ids(cfg: dict | None = None) -> list:
+    """
+    Ids of the files the run needs. Files tied to an eligibility check
+    (App Speciality, Customer List) are needed only while that check is on.
+    """
+    cfg = cfg if cfg is not None else get_config()
+    return [f["id"] for f in REQUIRED_FILES if not f.get("enabled_by") or cfg.get(f["enabled_by"])]
 
 
 def default_config(files: dict | None = None, profile: dict | None = None) -> dict:
