@@ -71,13 +71,14 @@ def setup_page(title: str, step: int = 0) -> None:
                  "with key `volume`, then redeploy.")
         st.stop()
 
-    from backend.config_manager import period_label
-    from config.required_files import REQUIRED_FILES
-    uploaded = sum(1 for f in st.session_state.get("uploaded_files", {}).values() if f.get("path"))
+    from backend.config_manager import get_config, needed_file_ids, period_label
+    files = st.session_state.get("uploaded_files", {})
+    needed = needed_file_ids(get_config())
+    uploaded = sum(1 for fid in needed if files.get(fid, {}).get("path"))
     html(f'<div class="sc-top"><div class="sc-crumb">Sales Crediting Accelerator'
          f'<b>{escape(title)}</b></div><div class="sc-chips">'
          f'<span class="sc-chip dot">{escape(period_label())}</span>'
-         f'<span class="sc-chip">{uploaded}/{len(REQUIRED_FILES)} files</span></div></div><hr class="sc-hr">')
+         f'<span class="sc-chip">{uploaded}/{len(needed)} files</span></div></div><hr class="sc-hr">')
 
     if step:
         parts = []
