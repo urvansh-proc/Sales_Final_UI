@@ -11,16 +11,14 @@ import streamlit as st
 
 from backend import pipeline_runner as runner
 from backend.app_state import clear_files
-from backend.config_manager import get_config, has_saved_config, period_is_valid
+from backend.config_manager import get_config, has_saved_config, needed_file_ids, period_is_valid
 from backend.data_profile import get_profile, profile_problems
-from backend.databricks_client import delete_file, upload_json
+from backend.databricks_client import upload_json
 from backend.output_manager import clear_output
-from backend.upload_manager import (
-    UploadProblem, describe, read_upload, save_dataframe, volume_path_for,
-)
+from backend.upload_manager import UploadProblem, save_upload, upload_id_of
 from config.required_columns import REQUIRED_COLUMNS
 from config.required_files import REQUIRED_FILES
-from config.settings import MANIFEST_PATH, MAPPING_PATH
+from config.settings import MAPPING_PATH
 
 page_title("Data & mapping", "Add the input files and confirm how their columns map to the rules.")
 
@@ -28,6 +26,9 @@ files = st.session_state.setdefault("uploaded_files", {})
 mapping_state = st.session_state.setdefault("column_mapping", {})
 versions = st.session_state.setdefault("upload_key_version", {})
 NAMES = {f["id"]: f["display_name"] for f in REQUIRED_FILES}
+# Specialty and Customer list files are uploaded on the Configure page, so they are not shown here.
+UPLOAD_HERE = [f for f in REQUIRED_FILES if f.get("upload_on") != "configure"]
+NEEDED = needed_file_ids(get_config())     # files the current rules require
 
 # ---------------------------------------------------------------- run in progress
 run = runner.get_run()
@@ -48,11 +49,6 @@ if run and not run.get("handled"):
         st.markdown(f"[Open the run in Databricks]({run['url']})")
 
 
-def _manifest() -> dict:
-    keys = ("display_name", "filename", "path", "rows", "columns", "column_names", "size")
-    return {fid: {k: info.get(k) for k in keys} for fid, info in files.items() if info.get("path")}
-
-
 def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(text).lower())
 
@@ -60,14 +56,17 @@ def _norm(text: str) -> str:
 # ---------------------------------------------------------------- 01 input files
 left, right = st.columns([4, 1.2])
 with left:
-    section("01", "Input files", "Upload all seven files. Each file is saved to the Volume as soon as you select it.")
+    section("01", "Input files",
+            f"Upload the {len(UPLOAD_HERE)} files below. Each file is saved to the Volume as soon as you select it. "
+            "Specialty and Customer list files are added on the Configure page.")
 with right:
     st.write("")
     if st.button("Clear files & mapping", use_container_width=True):
         st.session_state["confirm_clear_files"] = True
 
 if st.session_state.get("confirm_clear_files"):
-    st.warning("Delete all uploaded files and the column mapping from the Volume? Your rules and results are kept.")
+    st.warning("Delete all uploaded files (including the Specialty and Customer list files added on Configure) "
+               "and the column mapping from the Volume? Your rules and results are kept.")
     y, n, _ = st.columns([1.3, 1, 3])
     if y.button("Yes, delete files", type="primary", use_container_width=True):
         st.session_state.pop("confirm_clear_files", None)
@@ -82,42 +81,8 @@ if st.session_state.get("confirm_clear_files"):
         st.rerun()
 
 
-def _process_upload(fid: str, cfg: dict, picked) -> None:
-    """Read, validate and save one selected file; update the manifest."""
-    df = read_upload(picked)
-    meta = describe(df, picked)
-    path = volume_path_for(picked)
-
-    clash = [NAMES[o] for o, i in files.items() if o != fid and i.get("path") == path]
-    if clash:
-        raise UploadProblem(
-            f"{picked.name} has the same file name as the {clash[0]} file, so one would overwrite the other. "
-            "Rename this file and select it again."
-        )
-
-    save_dataframe(df, path)
-
-    previous = files.get(fid) or {}
-    old_path = previous.get("path")
-    if old_path and old_path != path and all(i.get("path") != old_path for o, i in files.items() if o != fid):
-        try:
-            delete_file(old_path)   # the file this one replaces
-        except Exception:
-            pass
-
-    upload_id = getattr(picked, "file_id", None) or f"{picked.name}:{picked.size}"
-    files[fid] = {
-        "display_name": cfg["display_name"], "upload_id": upload_id, "filename": picked.name,
-        "rows": meta["rows"], "columns": meta["columns"], "column_names": meta["column_names"],
-        "size": meta["file_size_mb"], "path": path,
-    }
-    # keep only mappings that still point at an existing column
-    mapping_state[fid] = {k: v for k, v in mapping_state.get(fid, {}).items() if v in meta["column_names"]}
-    upload_json(MANIFEST_PATH, _manifest())
-
-
 cols = st.columns(3, gap="medium")
-for index, cfg in enumerate(REQUIRED_FILES):
+for index, cfg in enumerate(UPLOAD_HERE):
     fid = cfg["id"]
     with cols[index % 3]:
         html(f'<div class="sc-card"><h4>{escape(cfg["display_name"])}</h4><p>{escape(cfg["description"])}</p></div>')
@@ -127,12 +92,11 @@ for index, cfg in enumerate(REQUIRED_FILES):
         )
 
         if picked is not None:
-            upload_id = getattr(picked, "file_id", None) or f"{picked.name}:{picked.size}"
             previous = files.get(fid)
-            if previous is None or previous.get("upload_id") != upload_id:
+            if previous is None or previous.get("upload_id") != upload_id_of(picked):
                 try:
                     with st.spinner(f"Saving {picked.name} to the Volume…"):
-                        _process_upload(fid, cfg, picked)
+                        save_upload(fid, picked, files, mapping_state)
                 except UploadProblem as exc:
                     st.error(f"❌ {exc}")
                 except Exception as exc:
@@ -151,8 +115,8 @@ for index, cfg in enumerate(REQUIRED_FILES):
         else:
             html('<div class="sc-status">Waiting for file</div>')
 
-uploaded_ids = [f["id"] for f in REQUIRED_FILES if files.get(f["id"], {}).get("path")]
-st.progress(len(uploaded_ids) / len(REQUIRED_FILES), text=f"{len(uploaded_ids)} of {len(REQUIRED_FILES)} files uploaded")
+uploaded_ids = [fid for fid in NEEDED if files.get(fid, {}).get("path")]
+st.progress(len(uploaded_ids) / len(NEEDED), text=f"{len(uploaded_ids)} of {len(NEEDED)} required files uploaded")
 html('<hr class="sc-divider">')
 
 # ---------------------------------------------------------------- 02 column mapping
@@ -165,7 +129,7 @@ if not uploaded_ids:
 before = {fid: dict(m) for fid, m in mapping_state.items()}
 for fid, spec in REQUIRED_COLUMNS.items():
     info = files.get(fid)
-    if not info or not info.get("path"):
+    if fid not in NEEDED or not info or not info.get("path"):
         continue
 
     required = spec["required_columns"]
@@ -208,9 +172,10 @@ for note in profile_problems(profile):
 
 mapped_ok = all(
     all(mapping_state.get(fid, {}).get(c) for c in spec["required_columns"])
-    for fid, spec in REQUIRED_COLUMNS.items()
+    for fid, spec in REQUIRED_COLUMNS.items() if fid in NEEDED
 )
-all_uploaded = len(uploaded_ids) == len(REQUIRED_FILES)
+missing_ids = [fid for fid in NEEDED if fid not in uploaded_ids]
+all_uploaded = not missing_ids
 cfg_now = get_config(profile)
 period_ok = period_is_valid(cfg_now, profile)
 ready = all_uploaded and mapped_ok and has_saved_config() and period_ok and runner.job_configured()
@@ -219,7 +184,12 @@ html('<hr class="sc-divider">')
 if not runner.job_configured():
     st.error("JOB_ID is not configured. In Databricks add the job as an App resource with key `job`, then redeploy.")
 elif not all_uploaded:
-    st.info("Upload all seven files to continue.")
+    here = [NAMES[i] for i in missing_ids if i in {f["id"] for f in UPLOAD_HERE}]
+    on_configure = [NAMES[i] for i in missing_ids if i not in {f["id"] for f in UPLOAD_HERE}]
+    if here:
+        st.info("Upload the remaining files to continue: " + ", ".join(here) + ".")
+    if on_configure:
+        st.info("Upload on the Configure page (Eligibility checks): " + ", ".join(on_configure) + ".")
 elif not mapped_ok:
     st.info("Map every required column to continue.")
 elif not has_saved_config():
