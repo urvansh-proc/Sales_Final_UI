@@ -1,0 +1,78 @@
+"""Crediting rules: data-driven defaults, current values and saving to the Volume."""
+
+import streamlit as st
+
+from backend.databricks_client import upload_json
+from backend.data_profile import period_options
+from config.settings import CONFIG_PATH
+
+QUARTERS = ["Q1", "Q2", "Q3", "Q4"]   # calendar quarters (structure, not data)
+LOGIC = ["AND", "OR"]
+LEGACY_RULES = ["AND", "OR", "QTR_START", "QTR_END"]
+
+# Eligibility check -> the input file it relies on
+CHECK_FILES = {
+    "speciality_check": "app_speciality",
+    "customer_list": "exclusion_list",
+    "distribution": "distribution",
+}
+
+
+def default_config(files: dict | None = None, profile: dict | None = None) -> dict:
+    """Defaults that come from what has been uploaded (nothing typed into the code)."""
+    files = files if files is not None else st.session_state.get("uploaded_files", {})
+    periods = period_options(profile or {})
+
+    year = quarter = ""
+    if periods:
+        year = max(periods)
+        quarter = max(periods[year])
+
+    def has(fid: str) -> bool:
+        return bool(files.get(fid, {}).get("path"))
+
+    return {
+        "year": year,
+        "quarter": quarter,
+        "products": [],
+        "territories": [],
+        "filter_logic": "AND",
+        "territory_rule": "AND",     # kept for the Databricks notebook
+        "speciality_check": has(CHECK_FILES["speciality_check"]),
+        "speciality_rule": "AND",    # kept for the Databricks notebook
+        "customer_list": has(CHECK_FILES["customer_list"]),
+        "distribution": has(CHECK_FILES["distribution"]),
+        "open_split": 50,            # business parameter: the user's choice
+        "closed_split": 50,
+    }
+
+
+def get_config(profile: dict | None = None) -> dict:
+    """Saved rules (session / Volume) on top of the data-driven defaults."""
+    cfg = default_config(profile=profile)
+    cfg.update(st.session_state.get("config") or {})
+    return cfg
+
+
+def has_saved_config() -> bool:
+    return bool(st.session_state.get("config"))
+
+
+def period_label() -> str:
+    cfg = get_config()
+    return f"{cfg['quarter']} {cfg['year']}" if cfg["year"] and cfg["quarter"] else "Period not set"
+
+
+def period_is_valid(cfg: dict, profile: dict) -> bool:
+    """Year + quarter chosen, and present in the data once the data is known."""
+    year, quarter = str(cfg.get("year", "")), cfg.get("quarter", "")
+    if not (year.isdigit() and len(year) == 4 and quarter in QUARTERS):
+        return False
+    periods = period_options(profile)
+    return not periods or quarter in periods.get(year, [])
+
+
+def save_config(cfg: dict) -> None:
+    """Save to the Volume first; the session copy is updated only if that works."""
+    upload_json(CONFIG_PATH, cfg)
+    st.session_state["config"] = cfg

@@ -1,0 +1,6 @@
+# Versions match what Databricks Apps pre-installs, so deploys stay fast and predictable.
+streamlit==1.38.0
+databricks-sdk==0.33.0
+pandas>=2.0,<3
+# Needed to read .xlsx uploads (NOT pre-installed on Databricks Apps).
+openpyxl==3.1.5

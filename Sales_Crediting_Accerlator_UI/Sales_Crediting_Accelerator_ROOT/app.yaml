@@ -1,0 +1,44 @@
+# Databricks Apps runtime configuration.
+# Databricks reads this file on every deploy (from a Git folder or straight from GitHub).
+#
+# IMPORTANT: this file must sit at the ROOT of the GitHub repo, next to app.py
+# and requirements.txt. If it is inside a sub-folder, the deploy fails with
+# "No command to run and no Python file found" / "Failed to load app spec".
+#
+# Do NOT add --server.port / --server.address here: Databricks Apps sets
+# STREAMLIT_SERVER_PORT and STREAMLIT_SERVER_ADDRESS for you.
+
+command: ["streamlit", "run", "app.py"]
+
+env:
+  # Hide Streamlit's built-in page list; the app draws its own sidebar menu.
+  # (Same setting as .streamlit/config.toml, set here so it works even if
+  # the hidden .streamlit folder didn't get uploaded to GitHub.)
+  - name: STREAMLIT_CLIENT_SHOW_SIDEBAR_NAVIGATION
+    value: "false"
+
+  # Resolves to the Job ID of the job added as an App resource with key "job".
+  - name: JOB_ID
+    valueFrom: job
+
+  # Resolves to "/Volumes/<catalog>/<schema>/<volume>" for the volume added
+  # as an App resource with key "volume".
+  - name: VOLUME_ROOT
+    valueFrom: volume
+
+  # Time zone used to show dates and times (Databricks stores UTC).
+  - name: APP_TIMEZONE
+    value: "Asia/Kolkata"
+
+  # Colour theme (same as .streamlit/config.toml [theme]; set here so it works
+  # even if the hidden .streamlit folder was not uploaded to GitHub).
+  - name: STREAMLIT_THEME_BASE
+    value: "light"
+  - name: STREAMLIT_THEME_PRIMARY_COLOR
+    value: "#0b5d46"
+  - name: STREAMLIT_THEME_BACKGROUND_COLOR
+    value: "#f1f6f3"
+  - name: STREAMLIT_THEME_SECONDARY_BACKGROUND_COLOR
+    value: "#e2eee8"
+  - name: STREAMLIT_THEME_TEXT_COLOR
+    value: "#0e1f1a"
