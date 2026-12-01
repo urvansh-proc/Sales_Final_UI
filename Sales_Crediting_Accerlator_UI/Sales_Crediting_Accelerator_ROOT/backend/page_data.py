@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from backend.app_state import get_recent_runs
-from backend.config_manager import get_config
+from backend.config_manager import get_config, needed_file_ids
 from backend.data_profile import get_profile
 from backend.freshness import output_freshness
 from backend.output_manager import load_latest_output
@@ -33,8 +33,12 @@ def qc_checks(output) -> list:
     mapping = st.session_state.get("column_mapping", {})
     profile = get_profile(files, mapping)
     runs = safe_runs(1)
+    config = get_config(profile)
+    needed = set(needed_file_ids(config))     # skip files whose check is switched off
     return run_checks(
-        output, get_config(profile), files, mapping, REQUIRED_FILES, REQUIRED_COLUMNS,
+        output, config, files, mapping,
+        [f for f in REQUIRED_FILES if f["id"] in needed],
+        {k: v for k, v in REQUIRED_COLUMNS.items() if k in needed},
         runs[0] if runs else None, profile=profile,
         freshness=output_freshness(output, files) if output else None,
     )
