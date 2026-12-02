@@ -118,3 +118,8 @@ def list_directory(path: str):
 def delete_file(path: str) -> None:
     """Delete a file from a Volume path."""
     _try_user_then_app(lambda c: c.files.delete(path))
+
+
+def delete_directory(path: str) -> None:
+    """Delete an empty directory from a Volume path."""
+    _try_user_then_app(lambda c: c.files.delete_directory(path))
