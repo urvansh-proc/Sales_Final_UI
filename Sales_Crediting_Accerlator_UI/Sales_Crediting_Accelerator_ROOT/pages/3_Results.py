@@ -12,7 +12,10 @@ from backend.config_manager import period_label
 from backend.output_manager import clear_output, load_latest_output, load_saved_output
 from backend.page_data import stale_notice
 from backend.run_archive import load_saved_rules, saved_runs
-from backend.summaries import detect_columns, hcp_summary, product_summary, territory_summary
+from backend.summaries import (
+    detect_columns, find_npi_column, find_trx_column, hcp_summary, product_summary, territory_summary,
+)
+from backend.table_filters import apply_filters, filter_columns
 
 page_title("Results", "Review national sales crediting by product, territory and HCP before distribution.")
 
@@ -78,13 +81,12 @@ if not view_id:
 
 # ---- KPIs
 period = (saved.get("period") or "-") if view_id else period_label()
-kpis = [("Period", period), ("Output rows", f"{output['rows']:,}")]
+kpis = [("Period", period)]
 if found["product"]:
     kpis.append(("Products", f"{df[found['product']].nunique():,}"))
-if found["territory"]:
-    kpis.append(("Territories", f"{df[found['territory']].nunique():,}"))
-for m in found["measures"][:2]:
-    kpis.append((f"Total {m}", f"{df[m].sum():,.0f}"))
+trx_col = find_trx_column(df, mapping)
+if trx_col:
+    kpis.append(("Total TRX", f"{df[trx_col].sum():,.0f}"))
 if view_id:
     kpis.append(("Run finished", format_time(saved.get("end_ms")) if saved.get("end_ms") else output["updated"]))
 else:
@@ -137,41 +139,45 @@ else:
 tab_prod, tab_terr, tab_rows, tab_hcp = st.tabs(
     ["National product summary", "Territory summary", "Row-level detail", "HCP summary"])
 
+# filters start empty whenever the output changes or another run is opened
+scope = f"{view_id or 'latest'}_{output.get('updated_ms')}"
+limit = 10_000
+
 with tab_prod:
     table = product_summary(df, mapping)
     if table is None:
         st.info("No product column was found in the output, so a product summary can't be built.")
     else:
-        st.dataframe(table, use_container_width=True, hide_index=True)
+        shown = apply_filters(table, [table.columns[0]], f"{scope}_product")
+        st.dataframe(shown, use_container_width=True, hide_index=True)
 
 with tab_terr:
     table = territory_summary(df, mapping)
     if table is None:
         st.info("No territory column was found in the output, so a territory summary can't be built.")
     else:
-        st.dataframe(table, use_container_width=True, hide_index=True)
-
-limit = 10_000
+        shown = apply_filters(table, [table.columns[0]], f"{scope}_territory")
+        st.dataframe(shown, use_container_width=True, hide_index=True)
 
 with tab_rows:
-    if len(df) > limit:
-        st.caption(f"Showing the first {limit:,} of {len(df):,} rows. Download the CSV for everything.")
-    st.dataframe(df.head(limit), use_container_width=True, hide_index=True)
+    shown = apply_filters(
+        df, filter_columns(df, [find_npi_column(df, mapping), found["product"], found["territory"]]),
+        f"{scope}_rows")
+    if len(shown) > limit:
+        st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the CSV for everything.")
+    st.dataframe(shown.head(limit), use_container_width=True, hide_index=True)
 
 with tab_hcp:
     table = hcp_summary(df, mapping)
     if table is None:
-        st.info("No NPI column was found in the output, so an HCP summary can't be built.")
+        st.info("The HCP summary needs an NPI, a product name and a TRX column in the output, and one of them was not found.")
     else:
-        npi_col = table.columns[0]
-        query = st.text_input("Search NPI", key="hcp_search", placeholder="Type all or part of an NPI")
-        shown = table
-        if query.strip():
-            shown = table[table[npi_col].str.contains(query.strip(), case=False, na=False, regex=False)]
-        st.caption(f"{len(shown):,} of {len(table):,} HCPs")
+        shown = apply_filters(table, [c for c in table.columns if c != "Total TRX"], f"{scope}_hcp")
         if len(shown) > limit:
-            st.caption(f"Showing the first {limit:,} rows. Download the HCP summary for everything.")
+            st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the HCP summary for everything.")
         st.dataframe(shown.head(limit), use_container_width=True, hide_index=True)
+        if "NPI First Name" not in table.columns or "NPI Last Name" not in table.columns:
+            st.caption("The output has no first name or last name column, so those are not shown.")
 
 st.write("")
 n1, n2 = st.columns([1, 1])
