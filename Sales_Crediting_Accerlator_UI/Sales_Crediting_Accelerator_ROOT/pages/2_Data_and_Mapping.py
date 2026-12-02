@@ -15,6 +15,7 @@ from backend.config_manager import get_config, has_saved_config, needed_file_ids
 from backend.data_profile import get_profile, profile_problems
 from backend.databricks_client import upload_json
 from backend.output_manager import clear_output
+from backend.run_archive import archive_run
 from backend.upload_manager import UploadProblem, save_upload, upload_id_of
 from config.required_columns import REQUIRED_COLUMNS
 from config.required_files import REQUIRED_FILES
@@ -26,7 +27,7 @@ files = st.session_state.setdefault("uploaded_files", {})
 mapping_state = st.session_state.setdefault("column_mapping", {})
 versions = st.session_state.setdefault("upload_key_version", {})
 NAMES = {f["id"]: f["display_name"] for f in REQUIRED_FILES}
-# Specialty and Customer list files are uploaded on the Configure page, so they are not shown here.
+# Specialty, Customer list and Distribution files are uploaded on the Configure page, so they are not shown here.
 UPLOAD_HERE = [f for f in REQUIRED_FILES if f.get("upload_on") != "configure"]
 NEEDED = needed_file_ids(get_config())     # files the current rules require
 
@@ -42,9 +43,17 @@ if runner.is_running(run):
 if run and not run.get("handled"):
     run["handled"] = True
     if run["result"] == "SUCCESS":
+        st.session_state.pop("view_run_id", None)
+        try:
+            with st.spinner("Saving the output of this run..."):
+                archive_run(run["run_id"], run.get("start_ms"), run.get("end_ms"))
+        except Exception as exc:
+            st.session_state["_archive_warning"] = (
+                f"The run finished, but its output could not be saved for later: {exc}. "
+                "Open Run history to try again.")
         st.switch_page("pages/3_Results.py")
     reason = run["result"] or run["state"]
-    st.error(f"❌ The crediting run failed ({reason}). {run['message']}")
+    st.error(f"The crediting run failed ({reason}). {run['message']}")
     if run.get("url"):
         st.markdown(f"[Open the run in Databricks]({run['url']})")
 
@@ -58,14 +67,14 @@ left, right = st.columns([4, 1.2])
 with left:
     section("01", "Input files",
             f"Upload the {len(UPLOAD_HERE)} files below. Each file is saved to the Volume as soon as you select it. "
-            "Specialty and Customer list files are added on the Configure page.")
+            "Specialty, Customer list and Distribution files are added on the Configure page.")
 with right:
     st.write("")
     if st.button("Clear files & mapping", use_container_width=True):
         st.session_state["confirm_clear_files"] = True
 
 if st.session_state.get("confirm_clear_files"):
-    st.warning("Delete all uploaded files (including the Specialty and Customer list files added on Configure) "
+    st.warning("Delete all uploaded files (including the Specialty, Customer list and Distribution files added on Configure) "
                "and the column mapping from the Volume? Your rules and results are kept.")
     y, n, _ = st.columns([1.3, 1, 3])
     if y.button("Yes, delete files", type="primary", use_container_width=True):
@@ -73,7 +82,7 @@ if st.session_state.get("confirm_clear_files"):
         try:
             clear_files()
         except Exception as exc:
-            st.error(f"❌ Could not delete the files: {exc}")
+            st.error(f"Could not delete the files: {exc}")
             st.stop()
         st.rerun()
     if n.button("Cancel", use_container_width=True, key="cancel_clear_files"):
@@ -98,14 +107,14 @@ for index, cfg in enumerate(UPLOAD_HERE):
                     with st.spinner(f"Saving {picked.name} to the Volume…"):
                         save_upload(fid, picked, files, mapping_state)
                 except UploadProblem as exc:
-                    st.error(f"❌ {exc}")
+                    st.error(f"{exc}")
                 except Exception as exc:
                     files.pop(fid, None)
-                    st.error(f"❌ Could not save {picked.name}: {exc}")
+                    st.error(f"Could not save {picked.name}: {exc}")
 
         info = files.get(fid)
         if info and info.get("path"):
-            html(f'<div class="sc-status ok">✓ <b>{escape(str(info["filename"]))}</b> · '
+            html(f'<div class="sc-status ok">Saved: <b>{escape(str(info["filename"]))}</b> · '
                  f'{int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
             expected = {_norm(c) for c in REQUIRED_COLUMNS.get(fid, {}).get("required_columns", [])}
             have = {_norm(c) for c in info.get("column_names") or []}
@@ -139,7 +148,7 @@ for fid, spec in REQUIRED_COLUMNS.items():
     suggestion = {c: saved_map.get(c) or by_name.get(_norm(c)) for c in required}
     done = sum(1 for c in required if suggestion.get(c) in names)
 
-    mark = "✓" if done == len(required) else "⚠"
+    mark = "✓" if done == len(required) else "!"
     with st.expander(f"{mark}  {NAMES.get(fid, spec['display_name'])} — {done}/{len(required)} mapped",
                      expanded=done < len(required)):
         grid = st.columns(2)
@@ -204,10 +213,11 @@ if b1.button("← Back to rules", use_container_width=True):
     st.switch_page("app.py")
 if b2.button("Run crediting", type="primary", disabled=not ready, use_container_width=True):
     try:
+        st.session_state.pop("view_run_id", None)
         clear_output()          # never show an earlier run's results next to a new run
         runner.start_run()
     except Exception as exc:
-        st.error(f"❌ Could not start the job: {exc}")
+        st.error(f"Could not start the job: {exc}")
     else:
         st.rerun()
 
