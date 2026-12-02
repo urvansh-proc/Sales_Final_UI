@@ -32,12 +32,12 @@ with left:
     page_title("Configure", "Set the earning period, sales scope, eligibility checks and credit allocation.")
 with right:
     st.write("")
-    if st.button("↻ Start new run", use_container_width=True):
+    if st.button("Start new run", use_container_width=True):
         st.session_state["confirm_new_run"] = True
 
 done = st.session_state.pop("_new_run_done", None)
 if done:
-    st.success(f"✅ New run started. Removed {done['uploads']} uploaded file(s) and {done['output']} result file(s); "
+    st.success(f"New run started. Removed {done['uploads']} uploaded file(s) and {done['output']} result file(s); "
                "rules, mapping and results are cleared.")
 
 if st.session_state.get("confirm_new_run"):
@@ -51,7 +51,7 @@ if st.session_state.get("confirm_new_run"):
         try:
             st.session_state["_new_run_done"] = start_new_run()
         except Exception as exc:
-            st.error(f"❌ Could not clear the run: {exc}")
+            st.error(f"Could not clear the run: {exc}")
             st.stop()
         st.rerun()
     if n.button("Cancel", use_container_width=True):
@@ -153,14 +153,14 @@ def _file_picker(file_id: str) -> None:
                 with st.spinner(f"Saving {picked.name} to the Volume…"):
                     save_upload(file_id, picked, files, mapping)
             except UploadProblem as exc:
-                st.error(f"❌ {exc}")
+                st.error(f"{exc}")
             except Exception as exc:
                 files.pop(file_id, None)
-                st.error(f"❌ Could not save {picked.name}: {exc}")
+                st.error(f"Could not save {picked.name}: {exc}")
 
     info = files.get(file_id)
     if info and info.get("path"):
-        html(f'<div class="sc-status ok">✓ <b>{escape(str(info["filename"]))}</b> · '
+        html(f'<div class="sc-status ok">Saved: <b>{escape(str(info["filename"]))}</b> · '
              f'{int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
     else:
         html('<div class="sc-status">Waiting for file</div>')
@@ -202,14 +202,14 @@ with main:
 
     # 03 eligibility
     section("03", "Eligibility checks",
-            "Turn on the checks that apply to this plan. Specialty and Customer list ask for their file here.")
+            "Turn on the checks that apply to this plan. Specialty, Customer list and Distribution ask for their file here.")
 
     def _check(label, key, file_id, help_text):
         value = st.toggle(label, key=key, help=help_text, on_change=_dirty)
         if value and FILES_BY_ID[file_id].get("upload_on") == "configure":
             _file_picker(file_id)            # the file is added right here
         elif value and not files.get(file_id, {}).get("path"):
-            st.caption(f"⚠ Needs the {file_id.replace('_', ' ')} file: upload it on the Data & mapping page.")
+            st.caption(f"Needs the {file_id.replace('_', ' ')} file: upload it on the Data & mapping page.")
         return value
 
     spec = _check("Specialty qualification", "cfg_spec", CHECK_FILES["speciality_check"],
@@ -246,7 +246,7 @@ with main:
 
     html('<hr class="sc-divider">')
     b1, b2 = st.columns([1, 1])
-    b1.button("↺ Reset rules", on_click=_reset_rules)
+    b1.button("Reset rules", on_click=_reset_rules)
     go = b2.button("Continue to data →", type="primary", disabled=total != 100, use_container_width=True)
 
     # ---- autosave: a change you make is saved straight away -------------------
@@ -254,13 +254,13 @@ with main:
         try:
             save_config(current)
             st.session_state["_cfg_dirty"] = False
-            st.caption("✓ Saved")
+            st.caption("Saved")
         except Exception as exc:
             st.warning(f"Could not save the rules to the Volume: {exc}")
 
 with side:
     plpd = profile.get("plpd") or {}
-    needed_ids = needed_file_ids({"speciality_check": spec, "customer_list": cust})
+    needed_ids = needed_file_ids({"speciality_check": spec, "customer_list": cust, "distribution": dist})
     uploaded_n = sum(1 for fid in needed_ids if files.get(fid, {}).get("path"))
     rows = [
         ("Period", f"{quarter} {escape(str(year)) or '—'}" if year else "Not set"),
@@ -273,7 +273,7 @@ with side:
     body = "".join(f'<div class="row"><span>{k}</span><span>{v}</span></div>' for k, v in rows)
     data_rows = f'<div class="row"><span>Files uploaded</span><span>{uploaded_n}/{len(needed_ids)}</span></div>'
     if plpd.get("date_min"):
-        data_rows += f'<div class="row"><span>Data range</span><span>{plpd["date_min"]} → {plpd["date_max"]}</span></div>'
+        data_rows += f'<div class="row"><span>Data range</span><span>{plpd["date_min"]} to {plpd["date_max"]}</span></div>'
     html(
         '<div class="sc-snap"><h5>Rule snapshot</h5>'
         f'<div class="big">{quarter + " " + escape(str(year)) if year else "No period yet"}</div>{body}'
@@ -288,7 +288,7 @@ if go:
     try:
         save_config(current)
     except Exception as exc:
-        st.error(f"❌ Could not save the rules to the Volume: {exc}")
+        st.error(f"Could not save the rules to the Volume: {exc}")
     else:
         st.switch_page("pages/2_Data_and_Mapping.py")
 
