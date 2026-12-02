@@ -163,14 +163,14 @@ def get_mapped_file_count():
 # ==========================================================
 
 _RESULT_LABELS = {
-    "SUCCESS": "✅ Succeeded",
-    "FAILED": "❌ Failed",
-    "TIMEDOUT": "⏱ Timed out",
-    "CANCELED": "⚪ Canceled",
-    "MAXIMUM_CONCURRENT_RUNS_REACHED": "⚪ Skipped",
-    "EXCLUDED": "⚪ Skipped",
-    "UPSTREAM_FAILED": "❌ Failed",
-    "UPSTREAM_CANCELED": "⚪ Canceled",
+    "SUCCESS": "Succeeded",
+    "FAILED": "Failed",
+    "TIMEDOUT": "Timed out",
+    "CANCELED": "Canceled",
+    "MAXIMUM_CONCURRENT_RUNS_REACHED": "Skipped",
+    "EXCLUDED": "Skipped",
+    "UPSTREAM_FAILED": "Failed",
+    "UPSTREAM_CANCELED": "Canceled",
 }
 _FINISHED = {"TERMINATED", "SKIPPED", "INTERNAL_ERROR"}
 
@@ -185,7 +185,7 @@ def _enum(value) -> str:
 def get_recent_runs(limit: int = 5):
     """
     Latest runs of the pipeline job, newest first. Each item:
-    {"run_id", "status", "start_ms", "duration_s", "url", "running"}
+    {"run_id", "status", "start_ms", "end_ms", "duration_s", "url", "running", "succeeded"}
     Raises if the job can't be read; callers show the error.
     """
     if not JOB_ID.isdigit():
@@ -198,7 +198,7 @@ def get_recent_runs(limit: int = 5):
         running = life not in _FINISHED
 
         if running:
-            status = "⏳ Queued" if life in ("PENDING", "QUEUED", "BLOCKED") else "⏳ Running"
+            status = "Queued" if life in ("PENDING", "QUEUED", "BLOCKED") else "Running"
         else:
             status = _RESULT_LABELS.get(result, result.title() or life.title())
 
@@ -210,9 +210,11 @@ def get_recent_runs(limit: int = 5):
             "run_id": run.run_id,
             "status": status,
             "start_ms": run.start_time,
+            "end_ms": run.end_time if not running else None,
             "duration_s": duration,
             "url": run.run_page_url,
             "running": running,
+            "succeeded": (not running) and result == "SUCCESS",
         })
 
     return runs
