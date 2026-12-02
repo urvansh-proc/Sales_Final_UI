@@ -57,17 +57,24 @@ def qc_frame(checks: list) -> pd.DataFrame:
     return pd.DataFrame([{"Status": labels[c["status"]], "Check": c["title"], "Detail": c["detail"]} for c in checks])
 
 
-def history_frame(runs: list) -> pd.DataFrame:
+def history_frame(runs: list, saved: dict | None = None) -> pd.DataFrame:
+    """Run history table. When `saved` is given, an Output column shows which runs have saved output."""
     rows = []
     for r in runs:
         d = r["duration_s"]
-        rows.append({
+        row = {
             "Started": format_time(r["start_ms"]),
             "Status": r["status"],
             "Duration": f"{d // 60}m {d % 60:02d}s" if d is not None else "-",
             "Run ID": str(r["run_id"]),
-            "Databricks run": r["url"] or "",
-        })
+        }
+        if saved is not None:
+            if str(r["run_id"]) in saved:
+                row["Output"] = "Saved"
+            else:
+                row["Output"] = "Not saved" if r.get("succeeded") else "-"
+        row["Databricks run"] = r["url"] or ""
+        rows.append(row)
     return pd.DataFrame(rows)
 
 
