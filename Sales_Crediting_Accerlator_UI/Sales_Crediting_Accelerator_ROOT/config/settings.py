@@ -29,6 +29,9 @@ CONFIG_PATH = f"{VOLUME_ROOT}/config/configuration.json"
 PROFILE_PATH = f"{VOLUME_ROOT}/config/data_profile.json"
 MAPPING_PATH = f"{VOLUME_ROOT}/mapping/column_mapping.json"
 OUTPUT_PATH = f"{VOLUME_ROOT}/output/latest"
+# Every successful run is also kept here, one folder per run id, so its output can be opened later.
+RUNS_OUTPUT_PATH = f"{VOLUME_ROOT}/output/runs"
+RUNS_INDEX_PATH = f"{RUNS_OUTPUT_PATH}/index.json"
 
 
 def volume_configured() -> bool:
