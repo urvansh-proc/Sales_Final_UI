@@ -14,7 +14,7 @@ page_title("QC report", "Confirm the data and allocation checks before sharing t
 
 output = safe_output()
 if output is None:
-    empty_state("🛡", "QC report will appear after a run",
+    empty_state("", "QC report will appear after a run",
                 "Run the configured crediting calculation first. The report checks data coverage, filters and credit allocation.")
     _, mid, _ = st.columns([2, 1.4, 2])
     if mid.button("Go to data & mapping →", type="primary", use_container_width=True):
