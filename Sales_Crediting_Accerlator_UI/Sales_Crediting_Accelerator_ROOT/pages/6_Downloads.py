@@ -7,7 +7,7 @@ setup_page("Downloads")
 import streamlit as st
 
 from backend.page_data import csv_bytes, history_frame, qc_checks, qc_frame, safe_output, safe_runs, stale_notice
-from backend.summaries import product_summary, territory_summary
+from backend.summaries import hcp_summary, product_summary, territory_summary
 
 page_title("Downloads", "Export the detail, summaries, QC review and run history for your records.")
 
@@ -18,29 +18,35 @@ runs = safe_runs(25)
 
 notice = stale_notice(output)
 if notice:
-    st.warning(f"⚠ {notice}")
+    st.warning(notice)
+
+product = None if df is None else product_summary(df, mapping)
+territory = None if df is None else territory_summary(df, mapping)
+hcp = None if df is None else hcp_summary(df, mapping)
 
 items = [
-    ("📄", "Row-level crediting detail", "Source columns, eligibility status and credit allocation.",
+    ("Row-level crediting detail", "Source columns, eligibility status and credit allocation.",
      output["csv_bytes"] if output else None, "crediting_detail.csv"),
-    ("〰", "National product summary", "Row counts and totals by product.",
-     None if df is None or product_summary(df, mapping) is None else csv_bytes(product_summary(df, mapping)), "national_product_summary.csv"),
-    ("📍", "Territory summary", "Row counts and totals by territory.",
-     None if df is None or territory_summary(df, mapping) is None else csv_bytes(territory_summary(df, mapping)), "territory_summary.csv"),
-    ("🛡", "QC review report", "Pass and review items for the latest run.",
+    ("National product summary", "Row counts and totals by product.",
+     None if product is None else csv_bytes(product), "national_product_summary.csv"),
+    ("Territory summary", "Row counts and totals by territory.",
+     None if territory is None else csv_bytes(territory), "territory_summary.csv"),
+    ("HCP summary", "Row counts, products and totals for each NPI.",
+     None if hcp is None else csv_bytes(hcp), "hcp_summary.csv"),
+    ("QC review report", "Pass and review items for the latest run.",
      csv_bytes(qc_frame(qc_checks(output))) if output else None, "qc_review_report.csv"),
-    ("🕘", "Run history", f"{len(runs)} recent job runs.",
+    ("Run history", f"{len(runs)} recent job runs.",
      csv_bytes(history_frame(runs)) if runs else None, "run_history.csv"),
 ]
 
-for i, (icon, title, desc, data, name) in enumerate(items):
+for i, (title, desc, data, name) in enumerate(items):
     c1, c2 = st.columns([5, 1.2])
     with c1:
-        html(f'<div class="sc-dl"><div class="ic">{icon}</div><div><div class="t">{title}</div>'
+        html(f'<div class="sc-dl"><div><div class="t">{title}</div>'
              f'<div class="d">{desc}</div></div></div>')
     with c2:
         st.write("")
-        st.download_button("⬇ Download", data if data is not None else b"", name, "text/csv",
+        st.download_button("Download", data if data is not None else b"", name, "text/csv",
                            key=f"dl_{i}", disabled=data is None, use_container_width=True)
     html('<hr class="sc-divider" style="margin:.6rem 0 0">')
 
