@@ -79,32 +79,75 @@ def _as_text(series: pd.Series) -> pd.Series:
     return text.replace("", "(blank)")
 
 
-# Territory and ZIP values are codes, not amounts, so they are not added up per HCP.
-_HCP_SKIP_WORDS = ("terr", "zip")
+def find_trx_column(df: pd.DataFrame, mapping: dict | None = None):
+    """The total TRX column of the output (not the open / closed parts)."""
+    def numeric(c):
+        return c in df.columns and pd.api.types.is_numeric_dtype(df[c])
+
+    mapped = ((mapping or {}).get("plpd") or {}).get("TRX")
+    if numeric(mapped):
+        return mapped
+    for c in df.columns:
+        if _norm(c) == "trx" and numeric(c):
+            return c
+    for c in df.columns:
+        n = _norm(c)
+        if n.endswith("trx") and not n.startswith(("open", "closed")) and numeric(c):
+            return c
+    return None
+
+
+def _find_name_column(df: pd.DataFrame, word: str):
+    """The 'first' or 'last' name column of the output (npi_first_name, LastName, fname ...)."""
+    norm = {c: _norm(c) for c in df.columns}
+    for c, n in norm.items():
+        if f"{word}name" in n or f"{word}nm" in n:
+            return c
+    short = f"{word[0]}name"
+    for c, n in norm.items():
+        if n == short or n.endswith(short):
+            return c
+    return None
 
 
 def hcp_summary(df: pd.DataFrame, mapping: dict | None = None):
-    """One row per NPI: number of output rows, number of products and the totals of the measures."""
+    """
+    HCP summary at NPI and product name level: NPI, product name, NPI first name,
+    NPI last name and the total TRX of that product for that NPI. The name columns
+    are included when the output has them.
+    """
     npi = find_npi_column(df, mapping)
-    if not npi:
+    product = detect_columns(df, mapping)["product"]
+    trx = find_trx_column(df, mapping)
+    if not (npi and product and trx) or npi == product:
         return None
-    found = detect_columns(df, mapping)
-    measures = [m for m in found["measures"]
-                if m != npi and not any(w in _norm(m) for w in _HCP_SKIP_WORDS)]
+
+    first = _find_name_column(df, "first")
+    last = _find_name_column(df, "last")
 
     work = df.assign(**{npi: _as_text(df[npi])})
-    aggs = {"Rows": (npi, "size")}
-    if found["product"] and found["product"] != npi:
-        aggs["Products"] = (found["product"], "nunique")
-    aggs.update({m: (m, "sum") for m in measures})
+    aggs = {}
+    if first and first not in (npi, product):
+        aggs["NPI First Name"] = (first, "first")
+    if last and last not in (npi, product, first):
+        aggs["NPI Last Name"] = (last, "first")
+    aggs["Total TRX"] = (trx, "sum")
 
-    out = work.groupby(npi, dropna=False).agg(**aggs).reset_index()
-    return out.sort_values(measures[0] if measures else "Rows", ascending=False).reset_index(drop=True)
+    out = work.groupby([npi, product], dropna=False).agg(**aggs).reset_index()
+    out = out.rename(columns={npi: "NPI", product: "Product Name"})
+    return out.sort_values("Total TRX", ascending=False).reset_index(drop=True)
 
 
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
+    """Totals by product. Territory columns hold codes, not amounts, so they are not added up."""
     d = detect_columns(df, mapping)
-    return None if not d["product"] else _summary(df, d["product"], d["measures"])
+    if not d["product"]:
+        return None
+    measures = [m for m in d["measures"] if "terr" not in _norm(m)]
+    if not measures:
+        return _summary(df, d["product"], [])        # nothing to total: show the row count instead
+    out = df.groupby(d["product"], dropna=False)[measures].sum().reset_index()
+    return out.sort_values(measures[0], ascending=False).reset_index(drop=True)
 
 
 def territory_summary(df: pd.DataFrame, mapping: dict | None = None):
