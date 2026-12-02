@@ -27,11 +27,11 @@ hcp = None if df is None else hcp_summary(df, mapping)
 items = [
     ("Row-level crediting detail", "Source columns, eligibility status and credit allocation.",
      output["csv_bytes"] if output else None, "crediting_detail.csv"),
-    ("National product summary", "Row counts and totals by product.",
+    ("National product summary", "Totals by product.",
      None if product is None else csv_bytes(product), "national_product_summary.csv"),
     ("Territory summary", "Row counts and totals by territory.",
      None if territory is None else csv_bytes(territory), "territory_summary.csv"),
-    ("HCP summary", "Row counts, products and totals for each NPI.",
+    ("HCP summary", "Total TRX for each NPI and product, with the NPI first and last name.",
      None if hcp is None else csv_bytes(hcp), "hcp_summary.csv"),
     ("QC review report", "Pass and review items for the latest run.",
      csv_bytes(qc_frame(qc_checks(output))) if output else None, "qc_review_report.csv"),
