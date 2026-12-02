@@ -139,11 +139,15 @@ def hcp_summary(df: pd.DataFrame, mapping: dict | None = None):
 
 
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
-    """Totals by product. Territory columns hold codes, not amounts, so they are not added up."""
+    """
+    Total TRX by product. Territory columns hold codes, not amounts, so they are not added up,
+    and the open / closed parts of TRX are left out.
+    """
     d = detect_columns(df, mapping)
     if not d["product"]:
         return None
-    measures = [m for m in d["measures"] if "terr" not in _norm(m)]
+    measures = [m for m in d["measures"]
+                if "terr" not in _norm(m) and not _norm(m).startswith(("open", "closed"))]
     if not measures:
         return _summary(df, d["product"], [])        # nothing to total: show the row count instead
     out = df.groupby(d["product"], dropna=False)[measures].sum().reset_index()
