@@ -9,7 +9,11 @@ from config.settings import CONFIG_PATH
 
 QUARTERS = ["Q1", "Q2", "Q3", "Q4"]   # calendar quarters (structure, not data)
 LOGIC = ["AND", "OR"]
-LEGACY_RULES = ["AND", "OR", "QTR_START", "QTR_END"]
+LEGACY_RULES = ["AND", "OR", "QTR_START", "QTR_END"]   # values saved for the Databricks notebook
+
+# Names shown on the Configure page. The saved values above do not change.
+RULE_LABELS = {"AND": "AND", "OR": "OR", "QTR_START": "Frozen alignment", "QTR_END": "Latest alignment"}
+TERRITORY_RULE_LABELS = {**RULE_LABELS, "AND": "AND - Splitting Credit"}
 
 # Eligibility check -> the input file it relies on
 CHECK_FILES = {
