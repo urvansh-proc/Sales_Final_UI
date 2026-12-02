@@ -2,8 +2,11 @@
 Pipeline output: find and load the job's result CSV from the Volume.
 
 The job's notebook writes its result into OUTPUT_PATH (output/latest/).
-The Run Pipeline and Results pages read it from there, so results stay
+The Results and Downloads pages read it from there, so results stay
 visible after reruns, page switches and browser refreshes.
+
+The output of each successful run is also copied to output/runs/<run id>/
+(see backend/run_archive.py). load_saved_output() reads one of those copies.
 """
 
 import io
@@ -14,53 +17,55 @@ from databricks.sdk.errors import NotFound
 
 from backend.databricks_client import delete_file, download_bytes, list_directory
 from backend.ui import format_time
-from config.settings import OUTPUT_PATH
+from config.settings import OUTPUT_PATH, RUNS_OUTPUT_PATH
 
 # Rows shown in the on-screen table. The download always has every row.
 PREVIEW_ROWS = 10_000
 
 _CACHE_KEY = "_pipeline_output_cache"
+_SAVED_CACHE_KEY = "_saved_output_cache"
 
 
-def _csv_files():
-    """CSV files in the output folder, newest first."""
+def _csv_files(folder: str = OUTPUT_PATH):
+    """CSV files in a Volume folder, newest first."""
     files = [
         f
-        for f in list_directory(OUTPUT_PATH)
+        for f in list_directory(folder)
         if not f.is_directory and (f.name or "").lower().endswith(".csv")
     ]
     files.sort(key=lambda f: f.last_modified or 0, reverse=True)
     return files
 
 
-def load_latest_output():
+def pick_output_files(files: list) -> list:
     """
-    Return the latest pipeline output as a dict, or None if there is none yet.
+    The files that make up the output. If the notebook wrote the result with
+    Spark (several part-*.csv files) the parts are combined; otherwise the
+    newest .csv is used.
+    """
+    newest = files[0]
+    if newest.name.startswith("part-"):
+        return sorted((f for f in files if f.name.startswith("part-")), key=lambda f: f.name)
+    return [newest]
 
-    If the notebook wrote the result with Spark (several part-*.csv files),
-    the parts are combined. Otherwise the newest .csv in the folder is used.
-    The data is kept in session state and only downloaded again when the
-    file in the Volume changes.
-    """
+
+def _load_folder(folder: str, cache_key: str):
+    """Load the output stored in `folder`, or None if there is none."""
     try:
-        files = _csv_files()
+        files = _csv_files(folder)
     except NotFound:
         return None
 
     if not files:
         return None
 
+    chosen = pick_output_files(files)
     newest = files[0]
-    if newest.name.startswith("part-"):
-        chosen = sorted(
-            (f for f in files if f.name.startswith("part-")),
-            key=lambda f: f.name,
-        )
-    else:
-        chosen = [newest]
 
+    # The data is kept in session state and only downloaded again when the
+    # file in the Volume changes.
     fingerprint = tuple((f.path, f.last_modified, f.file_size) for f in chosen)
-    cached = st.session_state.get(_CACHE_KEY)
+    cached = st.session_state.get(cache_key)
     if cached and cached["fingerprint"] == fingerprint:
         return cached["output"]
 
@@ -78,16 +83,27 @@ def load_latest_output():
         "columns": len(df.columns),
         "updated": format_time(newest.last_modified),
         "updated_ms": newest.last_modified,
-        "source": OUTPUT_PATH if len(chosen) > 1 else newest.path,
+        "source": folder if len(chosen) > 1 else newest.path,
     }
-    st.session_state[_CACHE_KEY] = {"fingerprint": fingerprint, "output": output}
+    st.session_state[cache_key] = {"fingerprint": fingerprint, "output": output}
     return output
+
+
+def load_latest_output():
+    """The latest pipeline output as a dict, or None if there is none yet."""
+    return _load_folder(OUTPUT_PATH, _CACHE_KEY)
+
+
+def load_saved_output(run_id):
+    """The saved output of one earlier run as a dict, or None if it is missing."""
+    return _load_folder(f"{RUNS_OUTPUT_PATH}/{run_id}", _SAVED_CACHE_KEY)
 
 
 def clear_output() -> int:
     """
     Delete every file in the output folder (output/latest/) of the Volume.
-    Uploaded files, mappings and configuration are not touched.
+    Uploaded files, mappings, configuration and the saved output of earlier
+    runs (output/runs/) are not touched.
     Returns the number of files deleted.
     """
     try:
@@ -101,7 +117,7 @@ def clear_output() -> int:
             delete_file(entry.path)
             deleted += 1
 
-    # Forget the cached output and the last run shown on Run Pipeline.
+    # Forget the cached output and the last run shown on Data & mapping.
     st.session_state.pop(_CACHE_KEY, None)
     st.session_state.pop("pipeline_run", None)
     return deleted
@@ -125,7 +141,7 @@ def render_output(output: dict, key: str) -> None:
     st.dataframe(df, use_container_width=True, hide_index=True)
 
     st.download_button(
-        "⬇ Download output CSV",
+        "Download output CSV",
         data=output["csv_bytes"],
         file_name="sales_crediting_output.csv",
         mime="text/csv",
