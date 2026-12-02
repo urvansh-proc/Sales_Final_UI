@@ -52,6 +52,56 @@ def _summary(df: pd.DataFrame, key: str, measures: list) -> pd.DataFrame:
     return out
 
 
+def find_npi_column(df: pd.DataFrame, mapping: dict | None = None):
+    """The NPI column of the output: the mapped PLPD NPI column if present, else a column named like it."""
+    mapped = ((mapping or {}).get("plpd") or {}).get("NPI ID")
+    if mapped in df.columns:
+        return mapped
+    norm = {c: _norm(c) for c in df.columns}
+    for wanted in ("npi", "npiid", "npinumber", "hcpid", "hcp"):
+        for c, n in norm.items():
+            if n == wanted:
+                return c
+    for c, n in norm.items():
+        if "npi" in n:
+            return c
+    return None
+
+
+def _as_text(series: pd.Series) -> pd.Series:
+    """NPI values as plain text, so they are not shown as 1,851,978,522 or 1851978522.0."""
+    if pd.api.types.is_numeric_dtype(series):
+        try:
+            series = series.astype("Int64")
+        except (TypeError, ValueError):
+            pass
+    text = series.astype("string").fillna("").str.strip().astype(str)
+    return text.replace("", "(blank)")
+
+
+# Territory and ZIP values are codes, not amounts, so they are not added up per HCP.
+_HCP_SKIP_WORDS = ("terr", "zip")
+
+
+def hcp_summary(df: pd.DataFrame, mapping: dict | None = None):
+    """One row per NPI: number of output rows, number of products and the totals of the measures."""
+    npi = find_npi_column(df, mapping)
+    if not npi:
+        return None
+    found = detect_columns(df, mapping)
+    measures = [m for m in found["measures"]
+                if m != npi and not any(w in _norm(m) for w in _HCP_SKIP_WORDS)]
+
+    work = df.assign(**{npi: _as_text(df[npi])})
+    aggs = {"Rows": (npi, "size")}
+    if found["product"] and found["product"] != npi:
+        aggs["Products"] = (found["product"], "nunique")
+    aggs.update({m: (m, "sum") for m in measures})
+
+    out = work.groupby(npi, dropna=False).agg(**aggs).reset_index()
+    return out.sort_values(measures[0] if measures else "Rows", ascending=False).reset_index(drop=True)
+
+
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
     d = detect_columns(df, mapping)
     return None if not d["product"] else _summary(df, d["product"], d["measures"])
