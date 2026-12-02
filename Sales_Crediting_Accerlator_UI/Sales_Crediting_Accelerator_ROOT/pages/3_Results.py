@@ -1,87 +1,141 @@
-"""Step 3 - Results: national product and territory summaries of the latest run."""
+"""Step 3 - Results: national product, territory and HCP summaries of the latest run, or of a saved run."""
 
-from backend.ui import empty_state, footer, html, page_title, setup_page
+from backend.ui import empty_state, footer, format_time, html, page_title, setup_page
 
 setup_page("Results", step=3)
 
+import pandas as pd
 import streamlit as st
 
 from backend import pipeline_runner as runner
 from backend.config_manager import period_label
-from backend.output_manager import clear_output, load_latest_output
+from backend.output_manager import clear_output, load_latest_output, load_saved_output
 from backend.page_data import stale_notice
-from backend.summaries import detect_columns, product_summary, territory_summary
+from backend.run_archive import load_saved_rules, saved_runs
+from backend.summaries import detect_columns, hcp_summary, product_summary, territory_summary
 
-page_title("Results", "Review national sales crediting by product and territory before distribution.")
+page_title("Results", "Review national sales crediting by product, territory and HCP before distribution.")
 
 cleared = st.session_state.pop("_results_cleared", None)
 if cleared is not None:
-    st.success(f"✅ Results deleted ({cleared} file(s) removed from output/latest/).")
+    st.success(f"Results deleted ({cleared} file(s) removed from output/latest/).")
 
-if runner.is_running(runner.get_run()):
-    st.info("⏳ A crediting run is in progress.")
-    st.page_link("pages/2_Data_and_Mapping.py", label="Follow the run →")
+archive_warning = st.session_state.pop("_archive_warning", None)
+if archive_warning:
+    st.warning(archive_warning)
 
-try:
-    output = load_latest_output()
-except Exception as exc:
-    st.error(f"❌ Could not load results from the Volume: {exc}")
-    st.stop()
+# ---- which output is shown: a saved run (chosen on Run history) or the latest run
+view_id = st.session_state.get("view_run_id")
+saved = None
+if view_id:
+    saved = saved_runs().get(str(view_id))
+    if saved is None:
+        st.session_state.pop("view_run_id", None)
+        view_id = None
 
-if output is None:
-    empty_state("〰", "No crediting run yet",
-                "Configure your rules, map the input files, then run the calculation to see national and territory summaries.")
-    _, mid, _ = st.columns([2, 1.4, 2])
-    if mid.button("Go to data & mapping →", type="primary", use_container_width=True):
-        st.switch_page("pages/2_Data_and_Mapping.py")
-    footer()
-    st.stop()
+if view_id:
+    try:
+        output = load_saved_output(view_id)
+    except Exception as exc:
+        st.error(f"Could not load the saved output: {exc}")
+        st.stop()
+    if output is None:
+        st.error(f"The saved output of run {view_id} could not be found in the Volume.")
+        if st.button("Back to latest results"):
+            st.session_state.pop("view_run_id", None)
+            st.rerun()
+        st.stop()
+    st.info(f"Showing the saved output of run {view_id}, started {format_time(saved.get('start_ms'))}. "
+            "This is not the latest run.")
+else:
+    if runner.is_running(runner.get_run()):
+        st.info("A crediting run is in progress.")
+        st.page_link("pages/2_Data_and_Mapping.py", label="Follow the run →")
+
+    try:
+        output = load_latest_output()
+    except Exception as exc:
+        st.error(f"Could not load results from the Volume: {exc}")
+        st.stop()
+
+    if output is None:
+        empty_state("", "No crediting run yet",
+                    "Configure your rules, map the input files, then run the calculation to see national, territory and HCP summaries.")
+        _, mid, _ = st.columns([2, 1.4, 2])
+        if mid.button("Go to data & mapping →", type="primary", use_container_width=True):
+            st.switch_page("pages/2_Data_and_Mapping.py")
+        footer()
+        st.stop()
 
 df = output["df"]
 mapping = st.session_state.get("column_mapping", {})
 found = detect_columns(df, mapping)
-notice = stale_notice(output)
-if notice:
-    st.warning(f"⚠ {notice}")
+
+if not view_id:
+    notice = stale_notice(output)
+    if notice:
+        st.warning(notice)
 
 # ---- KPIs
-kpis = [("Period", period_label()), ("Output rows", f"{output['rows']:,}")]
+period = (saved.get("period") or "-") if view_id else period_label()
+kpis = [("Period", period), ("Output rows", f"{output['rows']:,}")]
 if found["product"]:
     kpis.append(("Products", f"{df[found['product']].nunique():,}"))
 if found["territory"]:
     kpis.append(("Territories", f"{df[found['territory']].nunique():,}"))
 for m in found["measures"][:2]:
     kpis.append((f"Total {m}", f"{df[m].sum():,.0f}"))
-kpis.append(("Last updated", output["updated"]))
+if view_id:
+    kpis.append(("Run finished", format_time(saved.get("end_ms")) if saved.get("end_ms") else output["updated"]))
+else:
+    kpis.append(("Last updated", output["updated"]))
 html('<div class="sc-kpis">' + "".join(
     f'<div class="sc-kpi"><div class="l">{label}</div><div class="v">{value}</div></div>' for label, value in kpis
 ) + '</div>')
 
 # ---- actions
-a1, a2, _ = st.columns([1, 1, 4])
-if a1.button("🔄 Refresh", use_container_width=True):
-    st.rerun()
-if a2.button("🗑 Delete results", use_container_width=True):
-    st.session_state["confirm_clear_results"] = True
+if view_id:
+    b1, b2, _ = st.columns([1.4, 1.4, 3.2])
+    if b1.button("Back to latest results", type="primary", use_container_width=True):
+        st.session_state.pop("view_run_id", None)
+        st.rerun()
+    if b2.button("Back to run history", use_container_width=True):
+        st.switch_page("pages/5_Run_History.py")
 
-if st.session_state.get("confirm_clear_results"):
-    st.warning("Delete the pipeline output from the Volume? This removes the files in output/latest/ for everyone "
-               "using the app. Uploaded files, mapping and rules are kept.")
-    y, n, _ = st.columns([1, 1, 4])
-    if y.button("Yes, delete", type="primary", use_container_width=True):
-        st.session_state.pop("confirm_clear_results", None)
-        try:
-            st.session_state["_results_cleared"] = clear_output()
-        except Exception as exc:
-            st.error(f"❌ Could not delete the results: {exc}")
-            st.stop()
+    rules = load_saved_rules(view_id)
+    if rules:
+        with st.expander("Rules used for this run"):
+            shown = pd.DataFrame(
+                [{"Rule": str(k).replace("_", " ").capitalize(),
+                  "Value": ", ".join(map(str, v)) if isinstance(v, list) else str(v)} for k, v in rules.items()]
+            )
+            st.dataframe(shown, use_container_width=True, hide_index=True)
+else:
+    a1, a2, _ = st.columns([1, 1, 4])
+    if a1.button("Refresh", use_container_width=True):
         st.rerun()
-    if n.button("Cancel", use_container_width=True):
-        st.session_state.pop("confirm_clear_results", None)
-        st.rerun()
+    if a2.button("Delete results", use_container_width=True):
+        st.session_state["confirm_clear_results"] = True
+
+    if st.session_state.get("confirm_clear_results"):
+        st.warning("Delete the pipeline output from the Volume? This removes the files in output/latest/ for everyone "
+                   "using the app. Uploaded files, mapping, rules and the saved output of earlier runs are kept.")
+        y, n, _ = st.columns([1, 1, 4])
+        if y.button("Yes, delete", type="primary", use_container_width=True):
+            st.session_state.pop("confirm_clear_results", None)
+            try:
+                st.session_state["_results_cleared"] = clear_output()
+            except Exception as exc:
+                st.error(f"Could not delete the results: {exc}")
+                st.stop()
+            st.rerun()
+        if n.button("Cancel", use_container_width=True):
+            st.session_state.pop("confirm_clear_results", None)
+            st.rerun()
 
 # ---- tables
-tab_prod, tab_terr, tab_rows = st.tabs(["National product summary", "Territory summary", "Row-level detail"])
+tab_prod, tab_terr, tab_rows, tab_hcp = st.tabs(
+    ["National product summary", "Territory summary", "Row-level detail", "HCP summary"])
 
 with tab_prod:
     table = product_summary(df, mapping)
@@ -97,11 +151,27 @@ with tab_terr:
     else:
         st.dataframe(table, use_container_width=True, hide_index=True)
 
+limit = 10_000
+
 with tab_rows:
-    limit = 10_000
     if len(df) > limit:
         st.caption(f"Showing the first {limit:,} of {len(df):,} rows. Download the CSV for everything.")
     st.dataframe(df.head(limit), use_container_width=True, hide_index=True)
+
+with tab_hcp:
+    table = hcp_summary(df, mapping)
+    if table is None:
+        st.info("No NPI column was found in the output, so an HCP summary can't be built.")
+    else:
+        npi_col = table.columns[0]
+        query = st.text_input("Search NPI", key="hcp_search", placeholder="Type all or part of an NPI")
+        shown = table
+        if query.strip():
+            shown = table[table[npi_col].str.contains(query.strip(), case=False, na=False, regex=False)]
+        st.caption(f"{len(shown):,} of {len(table):,} HCPs")
+        if len(shown) > limit:
+            st.caption(f"Showing the first {limit:,} rows. Download the HCP summary for everything.")
+        st.dataframe(shown.head(limit), use_container_width=True, hide_index=True)
 
 st.write("")
 n1, n2 = st.columns([1, 1])
