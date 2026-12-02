@@ -4,14 +4,16 @@ from backend.ui import footer, html, page_title, section, setup_page
 
 setup_page("Configure", step=1)
 
+import calendar
+from datetime import date
 from html import escape
 
 import streamlit as st
 
 from backend.app_state import start_new_run
 from backend.config_manager import (
-    CHECK_FILES, LEGACY_RULES, LOGIC, QUARTERS, default_config, get_config,
-    needed_file_ids, period_is_valid, save_config,
+    CHECK_FILES, LEGACY_RULES, LOGIC, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS, default_config,
+    get_config, needed_file_ids, period_is_valid, save_config,
 )
 from backend.data_profile import (
     get_profile, period_options, product_options, profile_problems, territory_options,
@@ -131,6 +133,19 @@ def _reset_rules() -> None:
         pass
 
 
+def _quarter_dates(year, quarter):
+    """Start and end date of a calendar quarter, e.g. Q2 2025 -> 01 Apr 2025 and 30 Jun 2025."""
+    try:
+        y, q = int(year), QUARTERS.index(quarter) + 1
+        first_month = 3 * (q - 1) + 1
+        last_month = first_month + 2
+        start = date(y, first_month, 1)
+        end = date(y, last_month, calendar.monthrange(y, last_month)[1])
+        return start.strftime("%d %b %Y"), end.strftime("%d %b %Y")
+    except (ValueError, TypeError):
+        return "-", "-"
+
+
 def _split_count(selected, options):
     return f"{len(selected)} selected" if selected else (f"All ({len(options)})" if options else "All")
 
@@ -173,17 +188,20 @@ with main:
         st.warning(note)
 
     # 01 period
-    section("01", "Crediting period", "Choose the quarter included in this run.")
-    c1, c2 = st.columns(2)
+    section("01", "Sales Crediting Time period", "Choose the quarter included in this run.")
+    c_quarter, c_year, c_start, c_end = st.columns(4)
     if periods:
-        year = c1.selectbox("Year", sorted(periods), key="cfg_year_sel", on_change=_dirty)
-        quarter = c2.selectbox("Quarter", periods[year], key="cfg_quarter_sel", on_change=_dirty)
+        year = c_year.selectbox("Year", sorted(periods), key="cfg_year_sel", on_change=_dirty)
+        quarter = c_quarter.selectbox("Quarter", periods[year], key="cfg_quarter_sel", on_change=_dirty)
         plpd = profile.get("plpd") or {}
         st.caption(f"Periods come from the PLPD data ({plpd.get('date_min')} to {plpd.get('date_max')}).")
     else:
-        year = c1.text_input("Year", key="cfg_year_txt", placeholder="e.g. 2026", on_change=_dirty).strip()
-        quarter = c2.selectbox("Quarter", QUARTERS, key="cfg_quarter_txt", on_change=_dirty)
+        year = c_year.text_input("Year", key="cfg_year_txt", placeholder="e.g. 2026", on_change=_dirty).strip()
+        quarter = c_quarter.selectbox("Quarter", QUARTERS, key="cfg_quarter_txt", on_change=_dirty)
         st.caption("Upload the PLPD file and map its Week Date to choose from the periods in your data.")
+    start_text, end_text = _quarter_dates(year, quarter)
+    c_start.text_input("Start Date", value=start_text, disabled=True)
+    c_end.text_input("End Date", value=end_text, disabled=True)
     html('<hr class="sc-divider">')
 
     # 02 sales scope
@@ -201,8 +219,8 @@ with main:
     html('<hr class="sc-divider">')
 
     # 03 eligibility
-    section("03", "Eligibility checks",
-            "Turn on the checks that apply to this plan. Specialty, Customer list and Distribution ask for their file here.")
+    section("03", "Inclusion/Exclusion Parameters",
+            "Turn on the checks that apply to this plan. Each check asks for its file here.")
 
     def _check(label, key, file_id, help_text):
         value = st.toggle(label, key=key, help=help_text, on_change=_dirty)
@@ -212,23 +230,30 @@ with main:
             st.caption(f"Needs the {file_id.replace('_', ' ')} file: upload it on the Data & mapping page.")
         return value
 
-    spec = _check("Specialty qualification", "cfg_spec", CHECK_FILES["speciality_check"],
+    spec = _check("Specialty", "cfg_spec", CHECK_FILES["speciality_check"],
                   "Credit only approved specialties (App Speciality file).")
-    cust = _check("Customer list", "cfg_cust", CHECK_FILES["customer_list"],
+    cust = _check("Customer List", "cfg_cust", CHECK_FILES["customer_list"],
                   "Restrict credits using the Exclusion List file.")
-    dist = _check("Distribution eligibility", "cfg_dist", CHECK_FILES["distribution"],
+    dist = _check("Distribution List (CoT)", "cfg_dist", CHECK_FILES["distribution"],
                   "Exclude sales outside the Distribution file.")
-    with st.expander("Advanced rule options"):
-        a1, a2 = st.columns(2)
-        terr_rule = a1.selectbox("Territory rule", LEGACY_RULES, key="cfg_terr_rule", on_change=_dirty)
-        spec_rule = a2.selectbox("Speciality rule", LEGACY_RULES, key="cfg_spec_rule", on_change=_dirty)
+    spec_rule = st.selectbox("Time Period", LEGACY_RULES, key="cfg_spec_rule", on_change=_dirty,
+                             format_func=lambda v: RULE_LABELS.get(v, v),
+                             help="The time period used for the specialty check.")
     html('<hr class="sc-divider">')
 
-    # 04 allocation
-    section("04", "Credit allocation", "Define how eligible sales are apportioned between open and closed credit.")
-    c1, c2 = st.columns(2)
-    open_split = c1.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
-    closed_split = c2.number_input("Closed credit (%)", 0, 100, step=1, key="cfg_closed", on_change=_dirty)
+    # 04 conflicts from in-quarter territory changes
+    section("04", "Handling Crediting Conflicts", "Due to in-quarter territory changes.")
+    terr_rule = st.selectbox("Time for which Territory to be considered", LEGACY_RULES,
+                             key="cfg_terr_rule", on_change=_dirty,
+                             format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v))
+    html('<hr class="sc-divider">')
+
+    # 05 split
+    section("05", "Split Proportion", "Define how eligible sales are apportioned between open and closed credit.")
+    c1, c2, c3 = st.columns(3)
+    c1.text_input("Split Type", value="Custom", disabled=True)
+    open_split = c2.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
+    closed_split = c3.number_input("Closed credit (%)", 0, 100, step=1, key="cfg_closed", on_change=_dirty)
     total = int(open_split) + int(closed_split)
     (st.success if total == 100 else st.error)(
         f"Total allocation: {total}%" + ("" if total == 100 else " — must equal 100%"))
@@ -266,9 +291,9 @@ with side:
         ("Period", f"{quarter} {escape(str(year)) or '—'}" if year else "Not set"),
         ("Product scope", escape(", ".join(products)) if products else "All products"),
         ("Territory scope", escape(", ".join(territories)) if territories else "All territories"),
-        ("Specialty check", "Enabled" if spec else "Off"),
-        ("Customer list", "Enabled" if cust else "Off"),
-        ("Distribution", "Enabled" if dist else "Off"),
+        ("Specialty", "Enabled" if spec else "Off"),
+        ("Customer List", "Enabled" if cust else "Off"),
+        ("Distribution List (CoT)", "Enabled" if dist else "Off"),
     ]
     body = "".join(f'<div class="row"><span>{k}</span><span>{v}</span></div>' for k, v in rows)
     data_rows = f'<div class="row"><span>Files uploaded</span><span>{uploaded_n}/{len(needed_ids)}</span></div>'
