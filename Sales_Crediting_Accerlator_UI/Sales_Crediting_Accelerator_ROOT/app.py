@@ -1,4 +1,4 @@
-"""Step 1 - Configure: crediting period, sales scope, eligibility checks, allocation."""
+"""Step 1 - Configure: crediting period, inclusion/exclusion checks, conflicts, split."""
 
 from backend.ui import footer, html, page_title, section, setup_page
 
@@ -12,11 +12,11 @@ import streamlit as st
 
 from backend.app_state import start_new_run
 from backend.config_manager import (
-    CHECK_FILES, LEGACY_RULES, LOGIC, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS, default_config,
+    CHECK_FILES, LEGACY_RULES, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS, default_config,
     get_config, needed_file_ids, period_is_valid, save_config,
 )
 from backend.data_profile import (
-    get_profile, period_options, product_options, profile_problems, territory_options,
+    get_profile, period_options, profile_problems,
 )
 from backend.upload_manager import UploadProblem, save_upload, upload_id_of
 from config.required_columns import REQUIRED_COLUMNS
@@ -31,7 +31,7 @@ profile = get_profile(files, mapping)
 # ------------------------------------------------------------------ title + new run
 left, right = st.columns([4, 1.2])
 with left:
-    page_title("Configure", "Set the earning period, sales scope, eligibility checks and credit allocation.")
+    page_title("Configure", "Set the crediting period, inclusion and exclusion checks, conflict handling and split.")
 with right:
     st.write("")
     if st.button("Start new run", use_container_width=True):
@@ -66,9 +66,6 @@ if st.session_state.get("confirm_new_run"):
 # from the Volume after a browser refresh.
 saved = get_config(profile)
 periods = period_options(profile)
-product_list = product_options(profile)
-territory_list = territory_options(profile)
-dropped_notes = []
 
 
 def _ensure(key, value):
@@ -79,17 +76,6 @@ def _ensure(key, value):
 def _valid_or_drop(key, options):
     if key in st.session_state and st.session_state[key] not in options:
         del st.session_state[key]
-
-
-def _multi(key, saved_values, options):
-    """Keep only the choices that exist in the data."""
-    if key not in st.session_state:
-        st.session_state[key] = [v for v in saved_values if v in options]
-        missing = [v for v in saved_values if v not in options]
-        if missing and options:
-            dropped_notes.append(f"{', '.join(missing)} not found in the uploaded data")
-    else:
-        st.session_state[key] = [v for v in st.session_state[key] if v in options]
 
 
 if periods:
@@ -103,9 +89,6 @@ else:
     _ensure("cfg_year_txt", saved["year"])
     _ensure("cfg_quarter_txt", saved["quarter"] if saved["quarter"] in QUARTERS else QUARTERS[0])
 
-_multi("cfg_products", saved["products"], product_list)
-_multi("cfg_territories", saved["territories"], territory_list)
-_ensure("cfg_logic", saved["filter_logic"])
 _ensure("cfg_spec", saved["speciality_check"])
 _ensure("cfg_cust", saved["customer_list"])
 _ensure("cfg_dist", saved["distribution"])
@@ -204,22 +187,8 @@ with main:
     c_end.text_input("End Date", value=end_text, disabled=True)
     html('<hr class="sc-divider">')
 
-    # 02 sales scope
-    section("02", "Sales scope", "Narrow the sales population. Leave a field empty to include everything.")
-    c1, c2 = st.columns(2)
-    products = c1.multiselect("Products", product_list, key="cfg_products", on_change=_dirty, disabled=not product_list,
-                              placeholder="All products" if product_list else "Available after PLPD is mapped")
-    territories = c2.multiselect("Territories", territory_list, key="cfg_territories", on_change=_dirty, disabled=not territory_list,
-                                 placeholder="All territories" if territory_list else "Available after ZTT is mapped")
-    for note in dropped_notes:
-        st.info(f"Removed from your saved selection: {note}.")
-    c1, c2 = st.columns([1, 2])
-    logic = c1.selectbox("When both filters are set", LOGIC, key="cfg_logic", on_change=_dirty)
-    c2.caption("AND requires both; OR includes either match.")
-    html('<hr class="sc-divider">')
-
-    # 03 eligibility
-    section("03", "Inclusion/Exclusion Parameters",
+    # 02 inclusion / exclusion
+    section("02", "Inclusion/Exclusion Parameters",
             "Turn on the checks that apply to this plan. Each check asks for its file here.")
 
     def _check(label, key, file_id, help_text):
@@ -241,15 +210,15 @@ with main:
                              help="The time period used for the specialty check.")
     html('<hr class="sc-divider">')
 
-    # 04 conflicts from in-quarter territory changes
-    section("04", "Handling Crediting Conflicts", "Due to in-quarter territory changes.")
+    # 03 conflicts from in-quarter territory changes
+    section("03", "Handling Crediting Conflicts", "Due to in-quarter territory changes.")
     terr_rule = st.selectbox("Time for which Territory to be considered", LEGACY_RULES,
                              key="cfg_terr_rule", on_change=_dirty,
                              format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v))
     html('<hr class="sc-divider">')
 
-    # 05 split
-    section("05", "Split Proportion", "Define how eligible sales are apportioned between open and closed credit.")
+    # 04 split
+    section("04", "Split Proportion", "Define how eligible sales are apportioned between open and closed credit.")
     c1, c2, c3 = st.columns(3)
     c1.text_input("Split Type", value="Custom", disabled=True)
     open_split = c2.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
@@ -260,7 +229,7 @@ with main:
 
     current = {
         "year": str(year).strip(), "quarter": quarter,
-        "products": list(products), "territories": list(territories), "filter_logic": logic,
+        "products": [], "territories": [], "filter_logic": "AND",   # no sales scope: everything is included
         "territory_rule": terr_rule, "speciality_check": bool(spec), "speciality_rule": spec_rule,
         "customer_list": bool(cust), "distribution": bool(dist),
         "open_split": int(open_split), "closed_split": int(closed_split),
@@ -289,8 +258,6 @@ with side:
     uploaded_n = sum(1 for fid in needed_ids if files.get(fid, {}).get("path"))
     rows = [
         ("Period", f"{quarter} {escape(str(year)) or '—'}" if year else "Not set"),
-        ("Product scope", escape(", ".join(products)) if products else "All products"),
-        ("Territory scope", escape(", ".join(territories)) if territories else "All territories"),
         ("Specialty", "Enabled" if spec else "Off"),
         ("Customer List", "Enabled" if cust else "Off"),
         ("Distribution List (CoT)", "Enabled" if dist else "Off"),
