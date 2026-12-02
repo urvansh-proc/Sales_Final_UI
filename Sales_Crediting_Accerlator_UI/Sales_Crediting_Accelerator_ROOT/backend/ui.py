@@ -60,7 +60,7 @@ def _sidebar() -> None:
 
 def setup_page(title: str, step: int = 0) -> None:
     """Call first on every page. step = 1..4 shows the stepper; 0 hides it."""
-    st.set_page_config(page_title=f"{title} · Sales Crediting Accelerator", page_icon="📈", layout="wide")
+    st.set_page_config(page_title=f"{title} · Sales Crediting Accelerator", layout="wide")
     load_css("theme.css")
     initialize_state()
     _sidebar()
@@ -102,7 +102,9 @@ def section(num: str, title: str, subtitle: str = "") -> None:
 
 
 def empty_state(icon: str, title: str, text: str) -> None:
-    html(f'<div class="sc-empty"><div class="ic">{icon}</div><h3>{escape(title)}</h3><p>{escape(text)}</p></div>')
+    """Centered message with no data. `icon` is optional plain text; leave it empty for none."""
+    icon_html = f'<div class="ic">{escape(icon)}</div>' if icon else ""
+    html(f'<div class="sc-empty">{icon_html}<h3>{escape(title)}</h3><p>{escape(text)}</p></div>')
 
 
 def footer() -> None:
