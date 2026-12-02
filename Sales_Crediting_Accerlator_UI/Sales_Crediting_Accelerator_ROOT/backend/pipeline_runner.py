@@ -33,6 +33,7 @@ def start_run() -> dict:
     info = {
         "run_id": run.run_id, "state": "PENDING", "result": "", "message": "",
         "url": None, "started": time.time(), "finished": None, "handled": False,
+        "start_ms": None, "end_ms": None,
     }
     st.session_state[RUN_KEY] = info
     return info
@@ -53,6 +54,8 @@ def _refresh(info: dict) -> None:
     info["result"] = _name(job.state.result_state)
     info["message"] = job.state.state_message or ""
     info["url"] = job.run_page_url
+    info["start_ms"] = job.start_time
+    info["end_ms"] = job.end_time
     if job.start_time:
         info["started"] = job.start_time / 1000
     if not is_running(info):
@@ -65,7 +68,7 @@ def follow(info: dict, box) -> None:
         try:
             _refresh(info)
         except Exception as exc:
-            box.error(f"❌ Could not check the job status: {exc}")
+            box.error(f"Could not check the job status: {exc}")
             st.stop()
         if not is_running(info):
             return
@@ -76,6 +79,6 @@ def follow(info: dict, box) -> None:
         else:
             label, pct = "Crediting calculation running…", 60
         with box.container():
-            st.info(f"⏳ {label}  \nRun ID {info['run_id']} · elapsed {elapsed(info)}")
+            st.info(f"{label}  \nRun ID {info['run_id']} · elapsed {elapsed(info)}")
             st.progress(pct)
         time.sleep(3)
