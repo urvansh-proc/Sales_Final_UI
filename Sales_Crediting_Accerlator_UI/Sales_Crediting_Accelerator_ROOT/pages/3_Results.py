@@ -9,6 +9,7 @@ import streamlit as st
 
 from backend import pipeline_runner as runner
 from backend.config_manager import period_label
+from backend.formatting import prettify
 from backend.output_manager import clear_output, load_latest_output, load_saved_output
 from backend.page_data import stale_notice, territory_name_lookup
 from backend.run_archive import load_saved_rules, saved_runs
@@ -150,7 +151,7 @@ with tab_prod:
         st.info("No product column was found in the output, so a product summary can't be built.")
     else:
         shown = apply_filters(table, [table.columns[0]], f"{scope}_product")
-        st.dataframe(shown, use_container_width=True, hide_index=True)
+        st.dataframe(prettify(shown), use_container_width=True, hide_index=True)
 
 with tab_terr:
     table = territory_summary(df, mapping, territory_name_lookup())
@@ -159,7 +160,7 @@ with tab_terr:
     else:
         shown = apply_filters(table, [c for c in table.columns[:2] if c in ("Territory Code", "Territory Name")]
                               or [table.columns[0]], f"{scope}_territory")
-        st.dataframe(shown, use_container_width=True, hide_index=True)
+        st.dataframe(prettify(shown), use_container_width=True, hide_index=True)
 
 with tab_rows:
     shown = apply_filters(
@@ -168,7 +169,7 @@ with tab_rows:
         f"{scope}_rows")
     if len(shown) > limit:
         st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the CSV for everything.")
-    st.dataframe(shown.head(limit), use_container_width=True, hide_index=True)
+    st.dataframe(prettify(shown.head(limit)), use_container_width=True, hide_index=True)
 
 with tab_hcp:
     table = hcp_summary(df, mapping)
@@ -178,9 +179,9 @@ with tab_hcp:
         shown = apply_filters(table, [c for c in table.columns if c != "Total TRX"], f"{scope}_hcp")
         if len(shown) > limit:
             st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the HCP summary for everything.")
-        st.dataframe(shown.head(limit), use_container_width=True, hide_index=True)
-        if "NPI First Name" not in table.columns or "NPI Last Name" not in table.columns:
-            st.caption("The output has no first name or last name column, so those are not shown.")
+        st.dataframe(prettify(shown.head(limit)), use_container_width=True, hide_index=True)
+        if "HCP Name" not in table.columns:
+            st.caption("The output has no first name or last name column, so the HCP name is not shown.")
 
 st.write("")
 n1, n2 = st.columns([1, 1])
