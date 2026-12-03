@@ -11,6 +11,8 @@ a value, or several values separated by commas, can be typed.
 import pandas as pd
 import streamlit as st
 
+from backend.formatting import pretty_name
+
 MAX_DROPDOWN = 20_000     # more different values than this: use a text box
 FILTERS_PER_ROW = 4
 
@@ -76,11 +78,11 @@ def apply_filters(df: pd.DataFrame, columns: list, scope: str) -> pd.DataFrame:
                 options = sorted(_labels(pd.Series(column.dropna().unique())).tolist(), key=_sort_key)
                 if column.isna().any():
                     options.append("(blank)")
-                picked = cell.multiselect(str(col), options, key=key, placeholder="All")
+                picked = cell.multiselect(pretty_name(col), options, key=key, placeholder="All")
                 if picked:
                     keep &= _labels(column).isin(picked)
             else:
-                typed = cell.text_input(str(col), key=key, placeholder="Type to filter, separate with commas")
+                typed = cell.text_input(pretty_name(col), key=key, placeholder="Type to filter, separate with commas")
                 terms = [t.strip().lower() for t in typed.split(",") if t.strip()]
                 if terms:
                     text = _labels(column).str.lower()
