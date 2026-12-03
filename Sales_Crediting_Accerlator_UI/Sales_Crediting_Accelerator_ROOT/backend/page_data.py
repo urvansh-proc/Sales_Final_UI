@@ -5,7 +5,7 @@ import streamlit as st
 
 from backend.app_state import get_recent_runs
 from backend.config_manager import get_config, needed_file_ids
-from backend.data_profile import get_profile
+from backend.data_profile import get_profile, territory_names
 from backend.freshness import output_freshness
 from backend.output_manager import load_latest_output
 from backend.summaries import product_summary, run_checks, territory_summary
@@ -80,3 +80,13 @@ def history_frame(runs: list, saved: dict | None = None) -> pd.DataFrame:
 
 def csv_bytes(frame) -> bytes:
     return frame.to_csv(index=False).encode("utf-8")
+
+
+def territory_name_lookup() -> dict:
+    """{territory code: territory name} from the uploaded ZTT file; {} when it is not available."""
+    try:
+        files = st.session_state.get("uploaded_files", {})
+        mapping = st.session_state.get("column_mapping", {})
+        return territory_names(get_profile(files, mapping))
+    except Exception:
+        return {}
