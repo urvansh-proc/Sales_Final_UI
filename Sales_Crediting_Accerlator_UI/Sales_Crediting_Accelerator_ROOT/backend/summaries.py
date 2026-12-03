@@ -161,12 +161,28 @@ def credited_columns(df: pd.DataFrame):
     return (open_x, closed_x) if open_x and closed_x else None
 
 
-def credited_trx(df: pd.DataFrame):
-    """Credited TRX of every row = open TRX + closed TRX; None when the output has no open / closed TRX columns."""
+def allocated_trx(df: pd.DataFrame):
+    """open TRX + closed TRX of every row (sales after the territory rule), or None without both columns."""
     cols = credited_columns(df)
     if not cols:
         return None
     return pd.to_numeric(df[cols[0]], errors="coerce").fillna(0) + pd.to_numeric(df[cols[1]], errors="coerce").fillna(0)
+
+
+def eligible_mask(df: pd.DataFrame) -> pd.Series:
+    """True for rows whose eligibility_status is 'Eligible' (all rows when the output has no such column)."""
+    status = _find_first(df, ("eligibilitystatus",))
+    if not status:
+        return pd.Series(True, index=df.index)
+    return df[status].astype("string").str.strip().str.lower().eq("eligible").fillna(False)
+
+
+def credited_trx(df: pd.DataFrame):
+    """Credited TRX of every row = open TRX + closed TRX of the Eligible rows (0 for the others); None without both columns."""
+    allocated = allocated_trx(df)
+    if allocated is None:
+        return None
+    return allocated.where(eligible_mask(df), 0)
 
 
 def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None):
@@ -216,6 +232,10 @@ def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: d
         if dates.notna().any():
             rows = rows[(dates >= period[0]) & (dates < period[1])]
 
+    allocated = allocated_trx(rows)
+    if allocated is not None:                         # excluded TRX = open TRX + closed TRX of the Not Credit rows
+        return _hcp_table(rows.assign(__allocated_trx=allocated), mapping, names, "Excluded TRX",
+                          _find_first(df, ("exclusionreason",)), trx_col="__allocated_trx")
     return _hcp_table(rows, mapping, names, "Excluded TRX", _find_first(df, ("exclusionreason",)))
 
 
@@ -288,6 +308,7 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
         d = detect_columns(df, mapping)
         return None if not d["territory"] else _summary(df, d["territory"], d["measures"])
 
+    df = df[eligible_mask(df)]                       # only Eligible rows are credited to a territory
     parts = [df.groupby(_code_text(df[t]))[x].sum().rename(label) for t, x, label in sides]
     out = pd.concat(parts, axis=1).fillna(0)
     out.index.name = "Territory Code"
