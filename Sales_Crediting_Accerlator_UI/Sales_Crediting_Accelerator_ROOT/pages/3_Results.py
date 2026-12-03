@@ -10,10 +10,11 @@ import streamlit as st
 from backend import pipeline_runner as runner
 from backend.config_manager import period_label
 from backend.output_manager import clear_output, load_latest_output, load_saved_output
-from backend.page_data import stale_notice
+from backend.page_data import stale_notice, territory_name_lookup
 from backend.run_archive import load_saved_rules, saved_runs
 from backend.summaries import (
-    detect_columns, find_npi_column, find_trx_column, hcp_summary, product_summary, territory_summary,
+    detect_columns, find_npi_column, find_territory_columns, find_trx_column, hcp_summary, product_summary,
+    territory_summary,
 )
 from backend.table_filters import apply_filters, filter_columns
 
@@ -152,16 +153,18 @@ with tab_prod:
         st.dataframe(shown, use_container_width=True, hide_index=True)
 
 with tab_terr:
-    table = territory_summary(df, mapping)
+    table = territory_summary(df, mapping, territory_name_lookup())
     if table is None:
         st.info("No territory column was found in the output, so a territory summary can't be built.")
     else:
-        shown = apply_filters(table, [table.columns[0]], f"{scope}_territory")
+        shown = apply_filters(table, [c for c in table.columns[:2] if c in ("Territory Code", "Territory Name")]
+                              or [table.columns[0]], f"{scope}_territory")
         st.dataframe(shown, use_container_width=True, hide_index=True)
 
 with tab_rows:
     shown = apply_filters(
-        df, filter_columns(df, [find_npi_column(df, mapping), found["product"], found["territory"]]),
+        df, filter_columns(df, [find_npi_column(df, mapping), found["product"], found["territory"],
+                                *find_territory_columns(df)]),
         f"{scope}_rows")
     if len(shown) > limit:
         st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the CSV for everything.")
