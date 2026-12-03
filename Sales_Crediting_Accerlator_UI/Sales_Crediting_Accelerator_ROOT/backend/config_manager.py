@@ -13,8 +13,8 @@ LEGACY_RULES = ["AND", "OR", "QTR_START", "QTR_END"]   # values saved for the Da
 
 # Names shown on the Configure page. The saved values above do not change.
 RULE_LABELS = {"AND": "AND", "OR": "OR", "QTR_START": "Frozen alignment", "QTR_END": "Latest alignment"}
-# Territory rule that credits the sale to both territories. Only this rule lets the user choose the open/closed split.
-DOUBLE_CREDIT_RULE = "OR"
+# Territory rule that splits the credit between open and closed. Only this rule lets the user choose the open/closed split.
+SPLIT_CREDIT_RULE = "AND"
 TERRITORY_RULE_LABELS = {**RULE_LABELS, "AND": "AND - Splitting Credit", "OR": "OR - Double Crediting"}
 
 # Eligibility check -> the input file it relies on
