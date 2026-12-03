@@ -8,14 +8,14 @@ import pandas as pd
 import streamlit as st
 
 from backend import pipeline_runner as runner
-from backend.config_manager import period_label
+from backend.config_manager import get_config, period_label
 from backend.formatting import prettify
 from backend.output_manager import clear_output, load_latest_output, load_saved_output
-from backend.page_data import stale_notice, territory_name_lookup
+from backend.page_data import hcp_name_lookup, stale_notice, territory_name_lookup
 from backend.run_archive import load_saved_rules, saved_runs
 from backend.summaries import (
-    detect_columns, find_npi_column, find_territory_columns, find_trx_column, hcp_summary, product_summary,
-    territory_summary,
+    detect_columns, find_npi_column, find_territory_columns, find_trx_column, excluded_hcp_summary, hcp_summary,
+    product_summary, quarter_bounds, territory_summary,
 )
 from backend.table_filters import apply_filters, filter_columns
 
@@ -138,8 +138,8 @@ else:
             st.rerun()
 
 # ---- tables
-tab_prod, tab_terr, tab_rows, tab_hcp = st.tabs(
-    ["National product summary", "Territory summary", "Row-level detail", "HCP summary"])
+tab_prod, tab_terr, tab_rows, tab_hcp, tab_excl = st.tabs(
+    ["National product summary", "Territory summary", "Row-level detail", "HCP summary", "Excluded HCP summary"])
 
 # filters start empty whenever the output changes or another run is opened
 scope = f"{view_id or 'latest'}_{output.get('updated_ms')}"
@@ -172,7 +172,7 @@ with tab_rows:
     st.dataframe(prettify(shown.head(limit)), use_container_width=True, hide_index=True)
 
 with tab_hcp:
-    table = hcp_summary(df, mapping)
+    table = hcp_summary(df, mapping, hcp_name_lookup())
     if table is None:
         st.info("The HCP summary needs an NPI, a product name and a TRX column in the output, and one of them was not found.")
     else:
@@ -181,7 +181,26 @@ with tab_hcp:
             st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the HCP summary for everything.")
         st.dataframe(prettify(shown.head(limit)), use_container_width=True, hide_index=True)
         if "HCP Name" not in table.columns:
-            st.caption("The output has no first name or last name column, so the HCP name is not shown.")
+            st.caption("The job output and the uploaded PLPD file have no first name or last name column, so the HCP name is not shown.")
+
+with tab_excl:
+    st.caption("HCPs whose sales were excluded by the inclusion/exclusion parameters (Specialty, Distribution) "
+               "within the crediting quarter.")
+    rules_used = (load_saved_rules(view_id) if view_id else None) or get_config()
+    bounds = quarter_bounds(rules_used.get("year"), rules_used.get("quarter"))
+    table = excluded_hcp_summary(df, mapping, hcp_name_lookup(), bounds)
+    if table is None:
+        st.info("The excluded HCP summary needs an eligibility status column, plus an NPI, a product name and a TRX "
+                "column in the output, and one of them was not found.")
+    elif table.empty:
+        st.success("No HCPs were excluded by the inclusion/exclusion parameters in this run.")
+    else:
+        shown = apply_filters(table, [c for c in table.columns if c != "Excluded TRX"], f"{scope}_excluded")
+        if len(shown) > limit:
+            st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the excluded HCP summary for everything.")
+        st.dataframe(prettify(shown.head(limit)), use_container_width=True, hide_index=True)
+        if "Exclusion Reason" not in table.columns:
+            st.caption("The output has no exclusion reason column, so the reason is not shown.")
 
 st.write("")
 n1, n2 = st.columns([1, 1])
