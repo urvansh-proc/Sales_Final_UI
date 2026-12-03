@@ -112,9 +112,9 @@ def _find_name_column(df: pd.DataFrame, word: str):
 
 def hcp_summary(df: pd.DataFrame, mapping: dict | None = None):
     """
-    HCP summary at NPI and product name level: NPI, product name, NPI first name,
-    NPI last name and the total TRX of that product for that NPI. The name columns
-    are included when the output has them.
+    HCP summary at HCP and product level: HCP ID (NPI), HCP Name (first and last name
+    combined), Product Name and Total TRX. HCP Name is left out when the output has
+    neither a first nor a last name column.
     """
     npi = find_npi_column(df, mapping)
     product = detect_columns(df, mapping)["product"]
@@ -125,17 +125,27 @@ def hcp_summary(df: pd.DataFrame, mapping: dict | None = None):
     first = _find_name_column(df, "first")
     last = _find_name_column(df, "last")
 
+    def _text(col):
+        return df[col].astype("string").fillna("").str.strip()
+
     work = df.assign(**{npi: _as_text(df[npi])})
+    parts = [_text(c) for c in (first, last) if c and c not in (npi, product)]
+    has_name = bool(parts)
+    if has_name:
+        full = parts[0]
+        for extra in parts[1:]:
+            full = full + " " + extra
+        work["__hcp_name"] = full.str.replace(r"\s+", " ", regex=True).str.strip()
+
     aggs = {}
-    if first and first not in (npi, product):
-        aggs["NPI First Name"] = (first, "first")
-    if last and last not in (npi, product, first):
-        aggs["NPI Last Name"] = (last, "first")
+    if has_name:
+        aggs["HCP Name"] = ("__hcp_name", "first")
     aggs["Total TRX"] = (trx, "sum")
 
     out = work.groupby([npi, product], dropna=False).agg(**aggs).reset_index()
-    out = out.rename(columns={npi: "NPI", product: "Product Name"})
-    return out.sort_values("Total TRX", ascending=False).reset_index(drop=True)
+    out = out.rename(columns={npi: "HCP ID", product: "Product Name"})
+    order = ["HCP ID"] + (["HCP Name"] if has_name else []) + ["Product Name", "Total TRX"]
+    return out[order].sort_values("Total TRX", ascending=False).reset_index(drop=True)
 
 
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
@@ -248,9 +258,12 @@ def run_checks(output, config, files, mapping, required_files, required_columns,
     add("pass" if not unmapped else "fail", "Column mapping",
         "Every required column is mapped." if not unmapped else "Unmapped columns in: " + ", ".join(unmapped))
 
-    total = int(config["open_split"]) + int(config["closed_split"])
-    add("pass" if total == 100 else "fail", "Credit allocation",
-        f"Open {config['open_split']}% + closed {config['closed_split']}% = {total}%.")
+    if config.get("territory_rule") == "OR":      # the split is only chosen for double crediting
+        total = int(config["open_split"]) + int(config["closed_split"])
+        add("pass" if total == 100 else "fail", "Credit allocation",
+            f"Open {config['open_split']}% + closed {config['closed_split']}% = {total}%.")
+    else:
+        add("info", "Credit allocation", "No open/closed split applies to the selected territory rule.")
 
     # Period against the uploaded data
     profile = profile or {}
