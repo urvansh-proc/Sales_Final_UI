@@ -110,11 +110,11 @@ def _find_name_column(df: pd.DataFrame, word: str):
     return None
 
 
-def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: str | None = None):
+def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: str | None = None, trx_col: str | None = None):
     """Shared by the HCP summary and the excluded HCP summary: HCP ID, HCP Name, Product Name [, reason], total TRX."""
     npi = find_npi_column(df, mapping)
     product = detect_columns(df, mapping)["product"]
-    trx = find_trx_column(df, mapping)
+    trx = trx_col or find_trx_column(df, mapping)
     if not (npi and product and trx) or npi == product:
         return None
 
@@ -154,6 +154,21 @@ def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: s
     return out[order].sort_values(total_label, ascending=False).reset_index(drop=True)
 
 
+def credited_columns(df: pd.DataFrame):
+    """(open TRX column, closed TRX column) of the output, or None when the output does not have both."""
+    open_x = _find_first(df, ("opentrx",))
+    closed_x = _find_first(df, ("closedtrx",))
+    return (open_x, closed_x) if open_x and closed_x else None
+
+
+def credited_trx(df: pd.DataFrame):
+    """Credited TRX of every row = open TRX + closed TRX; None when the output has no open / closed TRX columns."""
+    cols = credited_columns(df)
+    if not cols:
+        return None
+    return pd.to_numeric(df[cols[0]], errors="coerce").fillna(0) + pd.to_numeric(df[cols[1]], errors="coerce").fillna(0)
+
+
 def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None):
     """
     HCP summary at HCP and product level: HCP ID (NPI), HCP Name (first and last name
@@ -161,6 +176,9 @@ def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | Non
     name columns; when it has none, from `names` ({NPI: name}, read from the PLPD file).
     HCP Name is left out when neither source has names.
     """
+    credited = credited_trx(df)
+    if credited is not None:                      # Total TRX = open TRX + closed TRX of the rows
+        return _hcp_table(df.assign(__credited_trx=credited), mapping, names, "Total TRX", trx_col="__credited_trx")
     return _hcp_table(df, mapping, names, "Total TRX")
 
 
@@ -203,12 +221,17 @@ def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: d
 
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
     """
-    Total TRX by product. Territory columns hold codes, not amounts, so they are not added up,
-    and the open / closed parts of TRX are left out.
+    Total TRX by product = open TRX + closed TRX of the product's rows (the credited TRX).
+    If the output has no open / closed TRX columns, the plain TRX column is totalled instead.
     """
     d = detect_columns(df, mapping)
     if not d["product"]:
         return None
+    credited = credited_trx(df)
+    if credited is not None:                      # Total TRX = open TRX + closed TRX of the product's rows
+        out = credited.groupby(df[d["product"]], dropna=False).sum().rename("Total TRX").reset_index()
+        out["Total TRX"] = out["Total TRX"].round(2)
+        return out.sort_values("Total TRX", ascending=False).reset_index(drop=True)
     measures = [m for m in d["measures"]
                 if "terr" not in _norm(m) and not _norm(m).startswith(("open", "closed"))]
     if not measures:
