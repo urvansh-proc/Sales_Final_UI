@@ -18,6 +18,7 @@ from backend.config_manager import (
 from backend.data_profile import (
     get_profile, period_options, profile_problems,
 )
+from backend.sample_templates import sample_input_button
 from backend.upload_manager import UploadProblem, save_upload, upload_id_of
 from config.required_columns import REQUIRED_COLUMNS
 from config.required_files import REQUIRED_FILES
@@ -136,6 +137,7 @@ def _split_count(selected, options):
 def _file_picker(file_id: str) -> None:
     """Upload box shown under an eligibility check that is switched on."""
     spec_f = FILES_BY_ID[file_id]
+    sample_input_button(file_id)
     picked = st.file_uploader(
         f"Upload the {spec_f['display_name']} file", type=spec_f["extensions"],
         key=f"{file_id}_{versions.get(file_id, 0)}",
