@@ -14,7 +14,7 @@ from backend.output_manager import clear_output, load_latest_output, load_saved_
 from backend.page_data import hcp_name_lookup, stale_notice, territory_name_lookup
 from backend.run_archive import load_saved_rules, saved_runs
 from backend.summaries import (
-    detect_columns, find_npi_column, find_territory_columns, find_trx_column, excluded_hcp_summary, hcp_summary,
+    credited_trx, detect_columns, find_npi_column, find_territory_columns, find_trx_column, excluded_hcp_summary, hcp_summary,
     product_summary, quarter_bounds, territory_summary,
 )
 from backend.table_filters import apply_filters, filter_columns
@@ -94,13 +94,15 @@ excl_table = excluded_hcp_summary(df, mapping, hcp_name_lookup(),
 if trx_col:
     total_sales = df[trx_col].sum()                      # every row, nothing left out
     kpis.append(("Total Sales", f"{total_sales:,.0f}"))
+    credited = credited_trx(df)                          # open TRX + closed TRX of every row
     if excl_table is None:                               # output has no eligibility status / HCP columns
         kpis.append(("Filtered Sales", "-"))
-        kpis.append(("Total Credits", "-"))
+        credits_text = "-" if credited is None else f"{credited.sum():,.0f}"
     else:
         filtered_sales = excl_table["Excluded TRX"].sum() if len(excl_table) else 0
         kpis.append(("Filtered Sales", f"{filtered_sales:,.0f}"))
-        kpis.append(("Total Credits", f"{total_sales - filtered_sales:,.0f}"))
+        credits_text = f"{total_sales - filtered_sales:,.0f}" if credited is None else f"{credited.sum():,.0f}"
+    kpis.append(("Total Credits", credits_text))
 if view_id:
     kpis.append(("Run finished", format_time(saved.get("end_ms")) if saved.get("end_ms") else output["updated"]))
 else:
