@@ -32,7 +32,8 @@ def _signature(fid: str, files: dict, mapping: dict):
     cols = {role: mapping.get(fid, {}).get(req) for role, req in SOURCES[fid].items()}
     if not all(cols.values()):
         return None
-    return {"path": info["path"], "rows": info.get("rows"), "size": info.get("size"), "cols": cols}
+    # "v" changes when the profile gains new content, so older saved profiles are rebuilt
+    return {"path": info["path"], "rows": info.get("rows"), "size": info.get("size"), "cols": cols, "v": 2}
 
 
 def _read_saved() -> dict:
@@ -46,7 +47,19 @@ def _read_saved() -> dict:
 def _build(fid: str, sig: dict) -> dict:
     cols = sig["cols"]
     raw = download_bytes(sig["path"])
-    df = pd.read_csv(io.BytesIO(raw), usecols=list(cols.values()), dtype=str, low_memory=False)
+    use = list(cols.values())
+
+    # The ZTT file may also hold a Territory Name column; it is not mapped, so it is found by its name.
+    name_col = None
+    if fid == "ztt":
+        header = pd.read_csv(io.BytesIO(raw), nrows=0).columns
+        name_col = next((c for c in header
+                         if "".join(ch for ch in str(c).lower() if ch.isalnum()) == "territoryname"
+                         and c not in use), None)
+        if name_col:
+            use.append(name_col)
+
+    df = pd.read_csv(io.BytesIO(raw), usecols=use, dtype=str, low_memory=False)
     out = {}
 
     if "product" in cols:
@@ -56,6 +69,11 @@ def _build(fid: str, sig: dict) -> dict:
     if "territory" in cols:
         values = df[cols["territory"]].dropna().astype(str).str.strip()
         out["territories"] = sorted(v for v in values.unique() if v)
+        if name_col:
+            pairs = df[[cols["territory"], name_col]].dropna().astype(str)
+            pairs[cols["territory"]] = pairs[cols["territory"]].str.strip()
+            pairs = pairs[pairs[cols["territory"]] != ""].drop_duplicates(cols["territory"])
+            out["territory_names"] = dict(pairs.itertuples(index=False, name=None))
 
     if "date" in cols:
         try:   # each value is parsed on its own, so mixed date styles still work
@@ -137,6 +155,11 @@ def product_options(profile: dict) -> list:
 
 def territory_options(profile: dict) -> list:
     return list((profile.get("ztt") or {}).get("territories", []))
+
+
+def territory_names(profile: dict) -> dict:
+    """{territory code: territory name} from the ZTT file, or {} when it has no name column."""
+    return dict((profile.get("ztt") or {}).get("territory_names", {}))
 
 
 def profile_problems(profile: dict) -> list:
