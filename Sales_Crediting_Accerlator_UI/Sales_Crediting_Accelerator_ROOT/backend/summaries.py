@@ -110,12 +110,8 @@ def _find_name_column(df: pd.DataFrame, word: str):
     return None
 
 
-def hcp_summary(df: pd.DataFrame, mapping: dict | None = None):
-    """
-    HCP summary at HCP and product level: HCP ID (NPI), HCP Name (first and last name
-    combined), Product Name and Total TRX. HCP Name is left out when the output has
-    neither a first nor a last name column.
-    """
+def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: str | None = None):
+    """Shared by the HCP summary and the excluded HCP summary: HCP ID, HCP Name, Product Name [, reason], total TRX."""
     npi = find_npi_column(df, mapping)
     product = detect_columns(df, mapping)["product"]
     trx = find_trx_column(df, mapping)
@@ -140,12 +136,69 @@ def hcp_summary(df: pd.DataFrame, mapping: dict | None = None):
     aggs = {}
     if has_name:
         aggs["HCP Name"] = ("__hcp_name", "first")
-    aggs["Total TRX"] = (trx, "sum")
+    aggs[total_label] = (trx, "sum")
 
-    out = work.groupby([npi, product], dropna=False).agg(**aggs).reset_index()
-    out = out.rename(columns={npi: "HCP ID", product: "Product Name"})
-    order = ["HCP ID"] + (["HCP Name"] if has_name else []) + ["Product Name", "Total TRX"]
-    return out[order].sort_values("Total TRX", ascending=False).reset_index(drop=True)
+    keys = [npi, product] + ([reason_col] if reason_col else [])
+    out = work.groupby(keys, dropna=False).agg(**aggs).reset_index()
+    if not has_name and names:
+        out["HCP Name"] = out[npi].astype(str).str.replace(r"\.0$", "", regex=True).map(names).fillna("")
+        has_name = True
+    rename = {npi: "HCP ID", product: "Product Name"}
+    if reason_col:
+        rename[reason_col] = "Exclusion Reason"
+    out = out.rename(columns=rename)
+    if reason_col:
+        out["Exclusion Reason"] = out["Exclusion Reason"].fillna("(not specified)")
+    order = (["HCP ID"] + (["HCP Name"] if has_name else []) + ["Product Name"]
+             + (["Exclusion Reason"] if reason_col else []) + [total_label])
+    return out[order].sort_values(total_label, ascending=False).reset_index(drop=True)
+
+
+def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None):
+    """
+    HCP summary at HCP and product level: HCP ID (NPI), HCP Name (first and last name
+    combined), Product Name and Total TRX. The name comes from the output's first / last
+    name columns; when it has none, from `names` ({NPI: name}, read from the PLPD file).
+    HCP Name is left out when neither source has names.
+    """
+    return _hcp_table(df, mapping, names, "Total TRX")
+
+
+def quarter_bounds(year, quarter):
+    """(first day, day after the last day) of a calendar quarter, or None when year / quarter are not valid."""
+    try:
+        q = int(str(quarter).upper().lstrip("Q"))
+        start = pd.Timestamp(int(year), 3 * (q - 1) + 1, 1)
+        if not 1 <= q <= 4:
+            return None
+        return start, start + pd.offsets.QuarterEnd(0) + pd.Timedelta(days=1)
+    except (TypeError, ValueError):
+        return None
+
+
+def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None, period=None):
+    """
+    HCPs whose sales were excluded by the inclusion / exclusion parameters (Specialty, Distribution):
+    the rows with eligibility_status = 'Not Credit', at HCP and product level, with the exclusion reason
+    (when the output has an exclusion_reason column) and the excluded TRX. `period` = quarter_bounds(...)
+    keeps only the rows inside the crediting quarter, so sales outside it are not counted as excluded.
+    Returns None when the output has no eligibility status column (or no HCP / product / TRX column).
+    """
+    status = _find_first(df, ("eligibilitystatus",))
+    if not status:
+        return None
+    rows = df[df[status].astype("string").str.strip().str.lower() == "not credit"]
+
+    week = _find_first(df, ("week", "weekdate"))
+    if period and week is not None and len(rows):
+        try:
+            dates = pd.to_datetime(rows[week], errors="coerce", format="mixed")
+        except (TypeError, ValueError):
+            dates = pd.to_datetime(rows[week], errors="coerce")
+        if dates.notna().any():
+            rows = rows[(dates >= period[0]) & (dates < period[1])]
+
+    return _hcp_table(rows, mapping, names, "Excluded TRX", _find_first(df, ("exclusionreason",)))
 
 
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
