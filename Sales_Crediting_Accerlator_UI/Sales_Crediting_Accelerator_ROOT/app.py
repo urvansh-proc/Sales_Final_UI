@@ -12,7 +12,7 @@ import streamlit as st
 
 from backend.app_state import start_new_run
 from backend.config_manager import (
-    CHECK_FILES, DOUBLE_CREDIT_RULE, LEGACY_RULES, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS, default_config,
+    CHECK_FILES, SPLIT_CREDIT_RULE, LEGACY_RULES, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS, default_config,
     get_config, needed_file_ids, period_is_valid, save_config,
 )
 from backend.data_profile import (
@@ -217,9 +217,9 @@ with main:
     terr_rule = st.selectbox("Time for which Territory to be considered", LEGACY_RULES,
                              key="cfg_terr_rule", on_change=_dirty,
                              format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v))
-    # 04 split: only needed for double crediting, where the user chooses the open/closed proportion
-    double_credit = terr_rule == DOUBLE_CREDIT_RULE
-    if double_credit:
+    # 04 split: only needed for split crediting, where the user chooses the open/closed proportion
+    split_credit = terr_rule == SPLIT_CREDIT_RULE
+    if split_credit:
         html('<hr class="sc-divider">')
         section("04", "Split Proportion", "Define how eligible sales are apportioned between open and closed credit.")
         c1, c2, c3 = st.columns(3)
@@ -232,7 +232,7 @@ with main:
     else:
         open_split, closed_split = int(saved["open_split"]), int(saved["closed_split"])   # not used for this rule
         total = int(open_split) + int(closed_split)
-    split_ok = (not double_credit) or total == 100
+    split_ok = (not split_credit) or total == 100
 
     current = {
         "year": str(year).strip(), "quarter": quarter,
@@ -277,7 +277,7 @@ with side:
     split_rows = (
         '<hr><div class="row"><span>Credit split</span><span></span></div>'
         f'<div class="row"><span><b>{open_split}%</b> open</span><span><b>{closed_split}%</b> closed</span></div>'
-    ) if double_credit else ""
+    ) if split_credit else ""
     html(
         '<div class="sc-snap"><h5>Rule snapshot</h5>'
         f'<div class="big">{quarter + " " + escape(str(year)) if year else "No period yet"}</div>{body}'
