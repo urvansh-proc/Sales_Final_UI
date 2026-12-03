@@ -12,7 +12,7 @@ import streamlit as st
 
 from backend.app_state import start_new_run
 from backend.config_manager import (
-    CHECK_FILES, LEGACY_RULES, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS, default_config,
+    CHECK_FILES, DOUBLE_CREDIT_RULE, LEGACY_RULES, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS, default_config,
     get_config, needed_file_ids, period_is_valid, save_config,
 )
 from backend.data_profile import (
@@ -217,17 +217,22 @@ with main:
     terr_rule = st.selectbox("Time for which Territory to be considered", LEGACY_RULES,
                              key="cfg_terr_rule", on_change=_dirty,
                              format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v))
-    html('<hr class="sc-divider">')
-
-    # 04 split
-    section("04", "Split Proportion", "Define how eligible sales are apportioned between open and closed credit.")
-    c1, c2, c3 = st.columns(3)
-    c1.text_input("Split Type", value="Custom", disabled=True)
-    open_split = c2.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
-    closed_split = c3.number_input("Closed credit (%)", 0, 100, step=1, key="cfg_closed", on_change=_dirty)
-    total = int(open_split) + int(closed_split)
-    (st.success if total == 100 else st.error)(
-        f"Total allocation: {total}%" + ("" if total == 100 else " — must equal 100%"))
+    # 04 split: only needed for double crediting, where the user chooses the open/closed proportion
+    double_credit = terr_rule == DOUBLE_CREDIT_RULE
+    if double_credit:
+        html('<hr class="sc-divider">')
+        section("04", "Split Proportion", "Define how eligible sales are apportioned between open and closed credit.")
+        c1, c2, c3 = st.columns(3)
+        c1.text_input("Split Type", value="Custom", disabled=True)
+        open_split = c2.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
+        closed_split = c3.number_input("Closed credit (%)", 0, 100, step=1, key="cfg_closed", on_change=_dirty)
+        total = int(open_split) + int(closed_split)
+        (st.success if total == 100 else st.error)(
+            f"Total allocation: {total}%" + ("" if total == 100 else " — must equal 100%"))
+    else:
+        open_split, closed_split = int(saved["open_split"]), int(saved["closed_split"])   # not used for this rule
+        total = int(open_split) + int(closed_split)
+    split_ok = (not double_credit) or total == 100
 
     current = {
         "year": str(year).strip(), "quarter": quarter,
@@ -243,10 +248,10 @@ with main:
     html('<hr class="sc-divider">')
     b1, b2 = st.columns([1, 1])
     b1.button("Reset rules", on_click=_reset_rules)
-    go = b2.button("Continue to data →", type="primary", disabled=total != 100, use_container_width=True)
+    go = b2.button("Continue to data →", type="primary", disabled=not split_ok, use_container_width=True)
 
     # ---- autosave: a change you make is saved straight away -------------------
-    if st.session_state.get("_cfg_dirty") and total == 100 and (period_ok or not current["year"]):
+    if st.session_state.get("_cfg_dirty") and split_ok and (period_ok or not current["year"]):
         try:
             save_config(current)
             st.session_state["_cfg_dirty"] = False
@@ -263,17 +268,20 @@ with side:
         ("Specialty", "Enabled" if spec else "Off"),
         ("Customer List", "Enabled" if cust else "Off"),
         ("Distribution List (CoT)", "Enabled" if dist else "Off"),
+        ("Territory rule", escape(TERRITORY_RULE_LABELS.get(terr_rule, terr_rule))),
     ]
     body = "".join(f'<div class="row"><span>{k}</span><span>{v}</span></div>' for k, v in rows)
     data_rows = f'<div class="row"><span>Files uploaded</span><span>{uploaded_n}/{len(needed_ids)}</span></div>'
     if plpd.get("date_min"):
         data_rows += f'<div class="row"><span>Data range</span><span>{plpd["date_min"]} to {plpd["date_max"]}</span></div>'
+    split_rows = (
+        '<hr><div class="row"><span>Credit split</span><span></span></div>'
+        f'<div class="row"><span><b>{open_split}%</b> open</span><span><b>{closed_split}%</b> closed</span></div>'
+    ) if double_credit else ""
     html(
         '<div class="sc-snap"><h5>Rule snapshot</h5>'
         f'<div class="big">{quarter + " " + escape(str(year)) if year else "No period yet"}</div>{body}'
-        '<hr><div class="row"><span>Credit split</span><span></span></div>'
-        f'<div class="row"><span><b>{open_split}%</b> open</span><span><b>{closed_split}%</b> closed</span></div>'
-        f'<hr>{data_rows}'
+        f'{split_rows}<hr>{data_rows}'
         '<hr><div class="note">Verify plan-specific policy and source-field definitions with your '
         'incentive governance team before operational use.</div></div>'
     )
