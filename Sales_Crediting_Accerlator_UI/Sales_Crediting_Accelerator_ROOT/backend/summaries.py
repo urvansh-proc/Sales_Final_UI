@@ -154,9 +154,66 @@ def product_summary(df: pd.DataFrame, mapping: dict | None = None):
     return out.sort_values(measures[0], ascending=False).reset_index(drop=True)
 
 
-def territory_summary(df: pd.DataFrame, mapping: dict | None = None):
-    d = detect_columns(df, mapping)
-    return None if not d["territory"] else _summary(df, d["territory"], d["measures"])
+def _find_first(df: pd.DataFrame, wanted: tuple):
+    """The first column whose cleaned name is one of `wanted`."""
+    for name in wanted:
+        for c in df.columns:
+            if _norm(c) == name:
+                return c
+    return None
+
+
+def find_territory_columns(df: pd.DataFrame):
+    """
+    (open territory column, closed territory column) of the output. The pipeline takes the
+    open territory from the Open Demographics ZIP and the closed territory from the
+    Closed Demographics ZIP, both looked up in the ZTT file. Either can be None.
+    """
+    return (
+        _find_first(df, ("openterr", "openterritory", "openterritorycode")),
+        _find_first(df, ("closedterr", "closedterritory", "closedterritorycode")),
+    )
+
+
+def _code_text(series: pd.Series) -> pd.Series:
+    """Territory codes as plain text (102046, not 102046.0); blanks stay blank."""
+    if pd.api.types.is_numeric_dtype(series):
+        try:
+            series = series.astype("Int64")
+        except (TypeError, ValueError):
+            pass
+    return series.astype("string").str.strip()
+
+
+def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None):
+    """
+    Credited TRX by territory. The open TRX is credited to the open territory and the
+    closed TRX to the closed territory, so each territory gets the open TRX of the rows
+    where it is the open territory plus the closed TRX of the rows where it is the
+    closed territory. `names` is {territory code: territory name} from the ZTT file.
+    """
+    open_t, closed_t = find_territory_columns(df)
+    open_x = _find_first(df, ("opentrx",))
+    closed_x = _find_first(df, ("closedtrx",))
+    sides = [(t, x, label) for t, x, label in ((open_t, open_x, "Open TRX"), (closed_t, closed_x, "Closed TRX"))
+             if t and x]
+
+    if not sides:                      # an output without open / closed columns: group by any territory column
+        d = detect_columns(df, mapping)
+        return None if not d["territory"] else _summary(df, d["territory"], d["measures"])
+
+    parts = [df.groupby(_code_text(df[t]))[x].sum().rename(label) for t, x, label in sides]
+    out = pd.concat(parts, axis=1).fillna(0)
+    out.index.name = "Territory Code"
+    out = out.reset_index()
+
+    labels = [label for _, _, label in sides]
+    out["Credited TRX"] = out[labels].sum(axis=1)
+    for c in labels + ["Credited TRX"]:
+        out[c] = out[c].round(2)
+    if names:
+        out.insert(1, "Territory Name", out["Territory Code"].map(names).fillna(""))
+    return out.sort_values("Credited TRX", ascending=False).reset_index(drop=True)
 
 
 def run_checks(output, config, files, mapping, required_files, required_columns, last_run,
