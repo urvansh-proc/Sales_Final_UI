@@ -7,6 +7,7 @@ setup_page("Downloads")
 import streamlit as st
 
 from backend.page_data import csv_bytes, history_frame, qc_checks, qc_frame, safe_output, safe_runs, stale_notice
+from backend.page_data import territory_name_lookup
 from backend.summaries import hcp_summary, product_summary, territory_summary
 
 page_title("Downloads", "Export the detail, summaries, QC review and run history for your records.")
@@ -21,7 +22,7 @@ if notice:
     st.warning(notice)
 
 product = None if df is None else product_summary(df, mapping)
-territory = None if df is None else territory_summary(df, mapping)
+territory = None if df is None else territory_summary(df, mapping, territory_name_lookup())
 hcp = None if df is None else hcp_summary(df, mapping)
 
 items = [
@@ -29,7 +30,7 @@ items = [
      output["csv_bytes"] if output else None, "crediting_detail.csv"),
     ("National product summary", "Totals by product.",
      None if product is None else csv_bytes(product), "national_product_summary.csv"),
-    ("Territory summary", "Row counts and totals by territory.",
+    ("Territory summary", "Credited TRX by territory, with the territory name.",
      None if territory is None else csv_bytes(territory), "territory_summary.csv"),
     ("HCP summary", "Total TRX for each NPI and product, with the NPI first and last name.",
      None if hcp is None else csv_bytes(hcp), "hcp_summary.csv"),
