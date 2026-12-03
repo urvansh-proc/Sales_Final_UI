@@ -16,6 +16,7 @@ from backend.data_profile import get_profile, profile_problems
 from backend.databricks_client import upload_json
 from backend.output_manager import clear_output
 from backend.run_archive import archive_run
+from backend.sample_templates import sample_input_button
 from backend.upload_manager import UploadProblem, save_upload, upload_id_of
 from config.required_columns import REQUIRED_COLUMNS
 from config.required_files import REQUIRED_FILES
@@ -95,6 +96,7 @@ for index, cfg in enumerate(UPLOAD_HERE):
     fid = cfg["id"]
     with cols[index % 3]:
         html(f'<div class="sc-card"><h4>{escape(cfg["display_name"])}</h4><p>{escape(cfg["description"])}</p></div>')
+        sample_input_button(fid)
         picked = st.file_uploader(
             f"Browse {cfg['display_name']}", type=cfg["extensions"],
             key=f"{fid}_{versions.get(fid, 0)}", label_visibility="collapsed",
