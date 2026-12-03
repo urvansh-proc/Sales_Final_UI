@@ -14,7 +14,7 @@ from backend.output_manager import clear_output, load_latest_output, load_saved_
 from backend.page_data import hcp_name_lookup, stale_notice, territory_name_lookup
 from backend.run_archive import load_saved_rules, saved_runs
 from backend.summaries import (
-    credited_trx, detect_columns, find_npi_column, find_territory_columns, find_trx_column, excluded_hcp_summary, hcp_summary,
+    allocated_trx, credited_trx, detect_columns, find_npi_column, find_territory_columns, find_trx_column, excluded_hcp_summary, hcp_summary,
     product_summary, quarter_bounds, territory_summary,
 )
 from backend.table_filters import apply_filters, filter_columns
@@ -91,10 +91,19 @@ trx_col = find_trx_column(df, mapping)
 rules_used = (load_saved_rules(view_id) if view_id else None) or get_config()
 excl_table = excluded_hcp_summary(df, mapping, hcp_name_lookup(),
                                   quarter_bounds(rules_used.get("year"), rules_used.get("quarter")))
-if trx_col:
-    total_sales = df[trx_col].sum()                      # every row, nothing left out
+# Total Sales   = open TRX + closed TRX of every row (sales after the territory rule)
+# Filtered Sales = open TRX + closed TRX of the 'Not Credit' rows (excluded by the inclusion / exclusion checks)
+# Total Credits = open TRX + closed TRX of the 'Eligible' rows
+allocated = allocated_trx(df)
+credited = credited_trx(df)
+if allocated is not None:
+    total_sales = allocated.sum()
+elif trx_col:
+    total_sales = df[trx_col].sum()                      # output without open / closed TRX: plain TRX
+else:
+    total_sales = None
+if total_sales is not None:
     kpis.append(("Total Sales", f"{total_sales:,.0f}"))
-    credited = credited_trx(df)                          # open TRX + closed TRX of every row
     if excl_table is None:                               # output has no eligibility status / HCP columns
         kpis.append(("Filtered Sales", "-"))
         credits_text = "-" if credited is None else f"{credited.sum():,.0f}"
