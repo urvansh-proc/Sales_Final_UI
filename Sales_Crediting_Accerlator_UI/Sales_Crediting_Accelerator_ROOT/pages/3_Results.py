@@ -87,8 +87,20 @@ kpis = [("Period", period)]
 if found["product"]:
     kpis.append(("Products", f"{df[found['product']].nunique():,}"))
 trx_col = find_trx_column(df, mapping)
+# Excluded HCP table is built once and reused by the KPIs and the "Excluded HCP summary" tab, so they always agree.
+rules_used = (load_saved_rules(view_id) if view_id else None) or get_config()
+excl_table = excluded_hcp_summary(df, mapping, hcp_name_lookup(),
+                                  quarter_bounds(rules_used.get("year"), rules_used.get("quarter")))
 if trx_col:
-    kpis.append(("Total TRX", f"{df[trx_col].sum():,.0f}"))
+    total_sales = df[trx_col].sum()                      # every row, nothing left out
+    kpis.append(("Total Sales", f"{total_sales:,.0f}"))
+    if excl_table is None:                               # output has no eligibility status / HCP columns
+        kpis.append(("Filtered Sales", "-"))
+        kpis.append(("Total Credits", "-"))
+    else:
+        filtered_sales = excl_table["Excluded TRX"].sum() if len(excl_table) else 0
+        kpis.append(("Filtered Sales", f"{filtered_sales:,.0f}"))
+        kpis.append(("Total Credits", f"{total_sales - filtered_sales:,.0f}"))
 if view_id:
     kpis.append(("Run finished", format_time(saved.get("end_ms")) if saved.get("end_ms") else output["updated"]))
 else:
@@ -186,9 +198,7 @@ with tab_hcp:
 with tab_excl:
     st.caption("HCPs whose sales were excluded by the inclusion/exclusion parameters (Specialty, Distribution) "
                "within the crediting quarter.")
-    rules_used = (load_saved_rules(view_id) if view_id else None) or get_config()
-    bounds = quarter_bounds(rules_used.get("year"), rules_used.get("quarter"))
-    table = excluded_hcp_summary(df, mapping, hcp_name_lookup(), bounds)
+    table = excl_table
     if table is None:
         st.info("The excluded HCP summary needs an eligibility status column, plus an NPI, a product name and a TRX "
                 "column in the output, and one of them was not found.")
