@@ -258,7 +258,7 @@ def run_checks(output, config, files, mapping, required_files, required_columns,
     add("pass" if not unmapped else "fail", "Column mapping",
         "Every required column is mapped." if not unmapped else "Unmapped columns in: " + ", ".join(unmapped))
 
-    if config.get("territory_rule") == "OR":      # the split is only chosen for double crediting
+    if config.get("territory_rule") == "AND":     # the split is only chosen for split crediting
         total = int(config["open_split"]) + int(config["closed_split"])
         add("pass" if total == 100 else "fail", "Credit allocation",
             f"Open {config['open_split']}% + closed {config['closed_split']}% = {total}%.")
