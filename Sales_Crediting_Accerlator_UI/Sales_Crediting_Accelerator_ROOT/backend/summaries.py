@@ -223,7 +223,8 @@ def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: d
         return None
     rows = df[df[status].astype("string").str.strip().str.lower() == "not credit"]
 
-    week = _find_first(df, ("week", "weekdate"))
+    # Sales belong to the quarter of their prescription date. Output saved before this change only has Week.
+    week = _find_first(df, ("prescriptiondate", "rxdate", "week", "weekdate"))
     if period and week is not None and len(rows):
         try:
             dates = pd.to_datetime(rows[week], errors="coerce", format="mixed")
