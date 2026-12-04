@@ -20,6 +20,7 @@ from backend.summaries import (
     product_kpis, quarter_bounds, territory_summary,
 )
 from backend.table_filters import apply_filters, filter_columns
+from backend.territory_table import territory_table_html
 
 page_title("Results", "Review national sales crediting by product, territory and HCP before distribution.")
 
@@ -192,7 +193,12 @@ with tab_terr:
     else:
         shown = apply_filters(table, [c for c in table.columns[:2] if c in ("Territory Code", "Territory Name")]
                               or [table.columns[0]], f"{scope}_territory")
-        st.dataframe(prettify(shown), use_container_width=True, hide_index=True)
+        grouped = territory_table_html(shown)
+        if grouped:                          # product groups across the top, like the Excel report
+            html(grouped)
+            st.caption("Shown in whole numbers. The download has the exact values.")
+        else:
+            st.dataframe(prettify(shown), use_container_width=True, hide_index=True)
 
 with tab_rows:
     shown = apply_filters(
