@@ -350,7 +350,7 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
     Same definitions as the product cards on the Results page:
       Total Sales    = every row
       Filtered Sales = the 'Not Credit' rows inside the quarter (`period` = quarter_bounds(...))
-      Total Credits  = the 'Eligible' rows (Open TRX + Closed TRX columns show its two parts)
+      Total Credits  = the 'Eligible' rows
     Filtered Sales is left empty when the output has no eligibility status column.
     """
     open_t, closed_t = find_territory_columns(df)
@@ -386,7 +386,7 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
 
     labels = [label for _, _, label in sides]
     out["Total Credits"] = out[labels].sum(axis=1)
-    columns = ["Territory Code", "Total Sales", "Filtered Sales"] + labels + ["Total Credits"]
+    columns = ["Territory Code", "Total Sales", "Filtered Sales", "Total Credits"]   # open / closed TRX are not shown
     out = out[columns]
     for c in columns[1:]:
         out[c] = out[c].round(2)
