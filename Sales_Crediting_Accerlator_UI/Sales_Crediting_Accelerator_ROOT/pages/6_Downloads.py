@@ -23,9 +23,10 @@ if notice:
     st.warning(notice)
 
 product = None if df is None else product_summary(df, mapping)
-territory = None if df is None else territory_summary(df, mapping, territory_name_lookup())
 hcp = None if df is None else hcp_summary(df, mapping, hcp_name_lookup())
 _cfg = get_config()
+territory = None if df is None else territory_summary(
+    df, mapping, territory_name_lookup(), quarter_bounds(_cfg.get("year"), _cfg.get("quarter")))
 excluded = None if df is None else excluded_hcp_summary(
     df, mapping, hcp_name_lookup(), quarter_bounds(_cfg.get("year"), _cfg.get("quarter")))
 
@@ -34,7 +35,7 @@ items = [
      output["csv_bytes"] if output else None, "crediting_detail.csv"),
     ("National product summary", "Totals by product.",
      None if product is None else csv_bytes(product), "national_product_summary.csv"),
-    ("Territory summary", "Credited TRX by territory, with the territory name.",
+    ("Territory summary", "Total sales, filtered sales and credits by territory, with the territory name.",
      None if territory is None else csv_bytes(territory), "territory_summary.csv"),
     ("HCP summary", "Total TRX for each NPI and product, with the NPI first and last name.",
      None if hcp is None else csv_bytes(hcp), "hcp_summary.csv"),
