@@ -185,7 +185,8 @@ scope = f"{view_id or 'latest'}_{output.get('updated_ms')}"
 limit = 10_000
 
 with tab_terr:
-    table = territory_summary(df, mapping, territory_name_lookup())
+    table = territory_summary(df, mapping, territory_name_lookup(),
+                              quarter_bounds(rules_used.get("year"), rules_used.get("quarter")))
     if table is None:
         st.info("No territory column was found in the output, so a territory summary can't be built.")
     else:
