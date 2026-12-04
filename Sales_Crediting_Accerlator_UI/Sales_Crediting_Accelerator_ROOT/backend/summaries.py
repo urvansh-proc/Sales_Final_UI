@@ -339,25 +339,29 @@ def _code_text(series: pd.Series) -> pd.Series:
     return series.astype("string").str.strip()
 
 
+TERRITORY_METRICS = ["Total Sales", "Filtered Sales", "Total Credits"]
+TERRITORY_SEP = " - "          # wide column names look like "Dermacline - Total Sales"
+
+
 def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None, period=None):
     """
-    Sales, filtered sales and credits by territory. The open TRX is credited to the open
-    territory and the closed TRX to the closed territory, so each territory gets the open TRX
-    of the rows where it is the open territory plus the closed TRX of the rows where it is the
-    closed territory. The ZTT "Territory Name" column is the territory identifier, so the table shows
-    territory names. `names` is an optional {code: name} lookup for output that still holds codes.
+    Territory summary: one row per territory name; for every product three columns
+    ("<product> - Total Sales", "<product> - Filtered Sales", "<product> - Total Credits").
 
-    Same definitions as the product cards on the Results page:
+    The open TRX is credited to the open territory and the closed TRX to the closed territory,
+    so a territory gets the open TRX of the rows where it is the open territory plus the closed
+    TRX of the rows where it is the closed territory. Same definitions as the product cards:
       Total Sales    = every row
       Filtered Sales = the 'Not Credit' rows inside the quarter (`period` = quarter_bounds(...))
       Total Credits  = the 'Eligible' rows
     Filtered Sales is left empty when the output has no eligibility status column.
+    The ZTT "Territory Name" column is the territory identifier; `names` is an optional
+    {code: name} lookup for output that still holds codes.
     """
     open_t, closed_t = find_territory_columns(df)
     open_x = _find_first(df, ("opentrx",))
     closed_x = _find_first(df, ("closedtrx",))
-    sides = [(t, x, label) for t, x, label in ((open_t, open_x, "Open TRX"), (closed_t, closed_x, "Closed TRX"))
-             if t and x]
+    sides = [(t, x) for t, x in ((open_t, open_x), (closed_t, closed_x)) if t and x]
 
     if not sides:                      # an output without open / closed columns: group by any territory column
         d = detect_columns(df, mapping)
@@ -365,38 +369,66 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
 
     def by_territory(rows: pd.DataFrame) -> pd.Series:
         """Open TRX by open territory + closed TRX by closed territory, for the given rows."""
-        parts = [rows.groupby(_code_text(rows[t]))[x].sum() for t, x, _ in sides]
+        parts = [rows.groupby(_code_text(rows[t]))[x].sum() for t, x in sides]
         return pd.concat(parts, axis=1).fillna(0).sum(axis=1)
 
-    eligible = df[eligible_mask(df)]                  # only Eligible rows are credited to a territory
-    parts = [eligible.groupby(_code_text(eligible[t]))[x].sum().rename(label) for t, x, label in sides]
-    credited = pd.concat(parts, axis=1)
+    has_status = _not_credit_rows(df, period) is not None
 
-    not_credit = _not_credit_rows(df, period)
-    filtered = by_territory(not_credit) if not_credit is not None else None
+    def figures(sub: pd.DataFrame) -> pd.DataFrame:
+        parts = [by_territory(sub).rename("Total Sales")]
+        if has_status:
+            parts.append(by_territory(_not_credit_rows(sub, period)).rename("Filtered Sales"))
+        parts.append(by_territory(sub[eligible_mask(sub)]).rename("Total Credits"))
+        res = pd.concat(parts, axis=1)
+        if not has_status:
+            res["Filtered Sales"] = float("nan")
+        return res[TERRITORY_METRICS]
 
-    out = pd.concat([by_territory(df).rename("Total Sales"), credited], axis=1)
-    if filtered is not None:
-        out["Filtered Sales"] = filtered
-    out = out.fillna(0)                               # a territory can have sales but no credits (or the reverse)
-    out.index.name = "Territory Code"
-    out = out.reset_index()
-    if filtered is None:
-        out["Filtered Sales"] = float("nan")
+    product = detect_columns(df, mapping)["product"]
+    if product:
+        products = sorted(df[product].dropna().unique(), key=str)
+        groups = [(str(p), df[df[product] == p]) for p in products]
+    else:
+        groups = [("All products", df)]
 
-    labels = [label for _, _, label in sides]
-    out["Total Credits"] = out[labels].sum(axis=1)
-    columns = ["Territory Code", "Total Sales", "Filtered Sales", "Total Credits"]   # open / closed TRX are not shown
-    out = out[columns]
-    for c in columns[1:]:
-        out[c] = out[c].round(2)
+    frames = []
+    for label, sub in groups:
+        res = figures(sub)
+        res.columns = [f"{label}{TERRITORY_SEP}{m}" for m in TERRITORY_METRICS]
+        frames.append(res)
+    wide = pd.concat(frames, axis=1)
+    for c in wide.columns:             # a territory with no rows for a product has 0, not blank
+        if has_status or not c.endswith("Filtered Sales"):
+            wide[c] = wide[c].fillna(0)
+    wide.index.name = "Territory Code"
+    out = wide.reset_index()
+    value_cols = list(wide.columns)
+
     if names:                          # optional {code: name} lookup (older runs that hold territory codes)
         name = out["Territory Code"].map(names)
         out["Territory Code"] = name.where(name.notna() & name.astype(str).str.strip().ne(""), out["Territory Code"])
     out = out.rename(columns={"Territory Code": "Territory Name"})
     out["Territory Name"] = out["Territory Name"].astype(str).str.strip()
-    out = out.groupby("Territory Name", as_index=False)[columns[1:]].sum(min_count=1)   # same name = one row
-    return out.sort_values("Total Credits", ascending=False).reset_index(drop=True)
+    out = out.groupby("Territory Name", as_index=False)[value_cols].sum(min_count=1)   # same name = one row
+    for c in value_cols:
+        out[c] = out[c].round(2)
+    credit_cols = [c for c in value_cols if c.endswith("Total Credits")]
+    order = out[credit_cols].sum(axis=1).sort_values(ascending=False).index
+    return out.loc[order].reset_index(drop=True)
+
+
+def territory_groups(table: pd.DataFrame) -> list:
+    """[(product, [(column, metric), ...])] of a territory summary, or [] when it is not in that layout."""
+    groups = {}
+    for c in table.columns[1:]:
+        for m in TERRITORY_METRICS:
+            suffix = TERRITORY_SEP + m
+            if str(c).endswith(suffix):
+                groups.setdefault(str(c)[: -len(suffix)], []).append((c, m))
+                break
+        else:
+            return []
+    return list(groups.items())
 
 
 def run_checks(output, config, files, mapping, required_files, required_columns, last_run,
@@ -503,3 +535,4 @@ def run_checks(output, config, files, mapping, required_files, required_columns,
     if plpd:
         add("info", "Output vs PLPD rows", f"{len(df):,} output rows from {int(plpd):,} PLPD input rows.")
     return checks
+                   
