@@ -9,12 +9,12 @@ from config.settings import CONFIG_PATH
 
 QUARTERS = ["Q1", "Q2", "Q3", "Q4"]   # calendar quarters (structure, not data)
 LOGIC = ["AND", "OR"]
-LEGACY_RULES = ["AND", "OR", "QTR_END", "QTR_START"]   # values saved for the Databricks notebook (order = order in the dropdown)
+LEGACY_RULES = ["AND", "OR", "QTR_START", "QTR_END"]   # values saved for the Databricks notebook
 
 # Names shown on the Configure page. The saved values above do not change.
-# The notebook credits QTR_START to the OPEN demographics/territory only and QTR_END to the CLOSED one only.
-# Reported by comparing with the reference result file (labels were the wrong way round): Frozen alignment = the CLOSED side, Latest alignment = the OPEN side.
-RULE_LABELS = {"AND": "AND", "OR": "OR", "QTR_END": "Frozen alignment", "QTR_START": "Latest alignment"}
+# Frozen alignment (QTR_START) = open territory: the TRX goes in Open TRX.
+# Latest alignment (QTR_END)   = closed territory: the TRX goes in Closed TRX.
+RULE_LABELS = {"AND": "AND", "OR": "OR", "QTR_START": "Frozen alignment", "QTR_END": "Latest alignment"}
 # Territory rule that splits the credit between open and closed. Only this rule lets the user choose the open/closed split.
 SPLIT_CREDIT_RULE = "AND"
 TERRITORY_RULE_LABELS = {**RULE_LABELS, "AND": "AND - Splitting Credit", "OR": "OR - Double Crediting"}
