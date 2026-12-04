@@ -210,14 +210,8 @@ def quarter_bounds(year, quarter):
         return None
 
 
-def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None, period=None):
-    """
-    HCPs whose sales were excluded by the inclusion / exclusion parameters (Specialty, Distribution):
-    the rows with eligibility_status = 'Not Credit', at HCP and product level, with the exclusion reason
-    (when the output has an exclusion_reason column) and the excluded TRX. `period` = quarter_bounds(...)
-    keeps only the rows inside the crediting quarter, so sales outside it are not counted as excluded.
-    Returns None when the output has no eligibility status column (or no HCP / product / TRX column).
-    """
+def _not_credit_rows(df: pd.DataFrame, period=None):
+    """Rows with eligibility_status = 'Not Credit' (inside the quarter when `period` is given), or None without that column."""
     status = _find_first(df, ("eligibilitystatus",))
     if not status:
         return None
@@ -226,18 +220,71 @@ def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: d
     # Sales belong to the quarter of their prescription date. Output saved before this change only has Week.
     week = _find_first(df, ("prescriptiondate", "rxdate", "week", "weekdate"))
     if period and week is not None and len(rows):
-        try:
+        try:   # each value is parsed on its own, so mixed date styles still work
             dates = pd.to_datetime(rows[week], errors="coerce", format="mixed")
         except (TypeError, ValueError):
             dates = pd.to_datetime(rows[week], errors="coerce")
         if dates.notna().any():
             rows = rows[(dates >= period[0]) & (dates < period[1])]
+    return rows
+
+
+def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None, period=None):
+    """
+    HCPs whose sales were excluded by the inclusion / exclusion parameters (Specialty, Distribution):
+    the rows with eligibility_status = 'Not Credit', at HCP and product level, with the exclusion reason
+    (when the output has an exclusion_reason column) and the excluded TRX. `period` = quarter_bounds(...)
+    keeps only the rows inside the crediting quarter, so sales outside it are not counted as excluded.
+    Returns None when the output has no eligibility status column (or no HCP / product / TRX column).
+    """
+    rows = _not_credit_rows(df, period)
+    if rows is None:
+        return None
 
     allocated = allocated_trx(rows)
     if allocated is not None:                         # excluded TRX = open TRX + closed TRX of the Not Credit rows
         return _hcp_table(rows.assign(__allocated_trx=allocated), mapping, names, "Excluded TRX",
                           _find_first(df, ("exclusionreason",)), trx_col="__allocated_trx")
     return _hcp_table(rows, mapping, names, "Excluded TRX", _find_first(df, ("exclusionreason",)))
+
+
+def product_kpis(df: pd.DataFrame, mapping: dict | None = None, period=None):
+    """
+    One row per product: Total Sales, Filtered Sales and Total Credits (open TRX + closed TRX).
+      Total Sales    = every row
+      Filtered Sales = the 'Not Credit' rows inside the quarter (same rows as the Excluded HCP summary)
+      Total Credits  = the 'Eligible' rows
+    A figure the output cannot give (no eligibility status column) is left empty. None without a product column.
+    """
+    product = detect_columns(df, mapping)["product"]
+    if not product:
+        return None
+    sales = allocated_trx(df)
+    if sales is None:                                  # output without open / closed TRX: plain TRX
+        trx = find_trx_column(df, mapping)
+        if not trx:
+            return None
+        sales = pd.to_numeric(df[trx], errors="coerce").fillna(0)
+
+    rows = _not_credit_rows(df, period)
+    work = pd.DataFrame({"p": df[product], "sales": sales})
+    if rows is None:
+        work["filtered"] = float("nan")
+    else:
+        work["filtered"] = sales.where(df.index.isin(rows.index), 0)
+    credited = credited_trx(df)
+    if credited is not None:
+        work["credits"] = credited
+    elif rows is not None:
+        work["credits"] = work["sales"] - work["filtered"]
+    else:
+        work["credits"] = float("nan")
+
+    out = work.groupby("p", dropna=False)[["sales", "filtered", "credits"]].sum(min_count=1).reset_index()
+    out.columns = ["Product Name", "Total Sales", "Filtered Sales", "Total Credits"]
+    for c in out.columns[1:]:
+        out[c] = out[c].round(2)
+    return out.sort_values("Total Sales", ascending=False).reset_index(drop=True)
 
 
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
