@@ -4,6 +4,8 @@ from backend.ui import empty_state, footer, format_time, html, page_title, setup
 
 setup_page("Results", step=3)
 
+from html import escape
+
 import pandas as pd
 import streamlit as st
 
@@ -15,7 +17,7 @@ from backend.page_data import hcp_name_lookup, stale_notice, territory_name_look
 from backend.run_archive import load_saved_rules, saved_runs
 from backend.summaries import (
     allocated_trx, credited_trx, detect_columns, find_npi_column, find_territory_columns, find_trx_column, excluded_hcp_summary, hcp_summary,
-    product_summary, quarter_bounds, territory_summary,
+    product_kpis, quarter_bounds, territory_summary,
 )
 from backend.table_filters import apply_filters, filter_columns
 
@@ -120,6 +122,20 @@ html('<div class="sc-kpis">' + "".join(
     f'<div class="sc-kpi"><div class="l">{label}</div><div class="v">{value}</div></div>' for label, value in kpis
 ) + '</div>')
 
+# ---- sales, filtered sales and credits of each product
+by_product = product_kpis(df, mapping, quarter_bounds(rules_used.get("year"), rules_used.get("quarter")))
+if by_product is not None:
+    def _num(value):
+        return "-" if pd.isna(value) else f"{value:,.0f}"
+
+    for _, row in by_product.iterrows():
+        html(f'<div class="sc-sec"><span class="t">{escape(str(row["Product Name"]))}</span></div>'
+             '<div class="sc-kpis">'
+             f'<div class="sc-kpi"><div class="l">Total Sales</div><div class="v">{_num(row["Total Sales"])}</div></div>'
+             f'<div class="sc-kpi"><div class="l">Filtered Sales</div><div class="v">{_num(row["Filtered Sales"])}</div></div>'
+             f'<div class="sc-kpi"><div class="l">Total Credits</div><div class="v">{_num(row["Total Credits"])}</div></div>'
+             '</div>')
+
 # ---- actions
 if view_id:
     b1, b2, _ = st.columns([1.4, 1.4, 3.2])
@@ -161,20 +177,12 @@ else:
             st.rerun()
 
 # ---- tables
-tab_prod, tab_terr, tab_rows, tab_hcp, tab_excl = st.tabs(
-    ["National product summary", "Territory summary", "Row-level detail", "HCP summary", "Excluded HCP summary"])
+tab_terr, tab_rows, tab_hcp, tab_excl = st.tabs(
+    ["Territory summary", "Row-level detail", "HCP summary", "Excluded HCP summary"])
 
 # filters start empty whenever the output changes or another run is opened
 scope = f"{view_id or 'latest'}_{output.get('updated_ms')}"
 limit = 10_000
-
-with tab_prod:
-    table = product_summary(df, mapping)
-    if table is None:
-        st.info("No product column was found in the output, so a product summary can't be built.")
-    else:
-        shown = apply_filters(table, [table.columns[0]], f"{scope}_product")
-        st.dataframe(prettify(shown), use_container_width=True, hide_index=True)
 
 with tab_terr:
     table = territory_summary(df, mapping, territory_name_lookup())
