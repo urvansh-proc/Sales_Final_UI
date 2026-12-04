@@ -344,7 +344,8 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
     Sales, filtered sales and credits by territory. The open TRX is credited to the open
     territory and the closed TRX to the closed territory, so each territory gets the open TRX
     of the rows where it is the open territory plus the closed TRX of the rows where it is the
-    closed territory. `names` is {territory code: territory name} from the ZTT file.
+    closed territory. `names` is {territory code: territory name} from the ZTT file; with it the
+    table shows Territory Name instead of Territory Code (the code is kept when it has no name).
 
     Same definitions as the product cards on the Results page:
       Total Sales    = every row
@@ -389,8 +390,12 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
     out = out[columns]
     for c in columns[1:]:
         out[c] = out[c].round(2)
-    if names:
-        out.insert(1, "Territory Name", out["Territory Code"].map(names).fillna(""))
+    if names:                          # show the ZTT territory name instead of the code (code when it has no name)
+        name = out["Territory Code"].map(names)
+        name = name.where(name.notna() & name.astype(str).str.strip().ne(""), out["Territory Code"])
+        out = out.drop(columns="Territory Code").assign(**{"Territory Name": name.astype(str).str.strip()})
+        out = out.groupby("Territory Name", as_index=False)[columns[1:]].sum(min_count=1)   # codes sharing a name are combined
+        out = out[["Territory Name"] + columns[1:]]
     return out.sort_values("Total Credits", ascending=False).reset_index(drop=True)
 
 
