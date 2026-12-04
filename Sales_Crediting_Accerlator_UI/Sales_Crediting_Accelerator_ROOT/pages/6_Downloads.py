@@ -35,7 +35,7 @@ items = [
      output["csv_bytes"] if output else None, "crediting_detail.csv"),
     ("National product summary", "Totals by product.",
      None if product is None else csv_bytes(product), "national_product_summary.csv"),
-    ("Territory summary", "Total sales, filtered sales and credits by territory name.",
+    ("Territory summary", "Total sales, filtered sales and credits of every product, by territory name.",
      None if territory is None else csv_bytes(territory), "territory_summary.csv"),
     ("HCP summary", "Total TRX for each NPI and product, with the NPI first and last name.",
      None if hcp is None else csv_bytes(hcp), "hcp_summary.csv"),
