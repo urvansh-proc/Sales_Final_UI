@@ -19,7 +19,7 @@ from config.settings import PROFILE_PATH
 # source file -> {what we read: required column key in the mapping}
 SOURCES = {
     "plpd": {"product": "Product Name", "date": "Prescription Date"},
-    "ztt": {"territory": "Territory Code"},
+    "ztt": {"territory": "Territory Name"},
 }
 
 _KEY = "data_profile"
@@ -33,7 +33,7 @@ def _signature(fid: str, files: dict, mapping: dict):
     if not all(cols.values()):
         return None
     # "v" changes when the profile gains new content, so older saved profiles are rebuilt
-    return {"path": info["path"], "rows": info.get("rows"), "size": info.get("size"), "cols": cols, "v": 3}
+    return {"path": info["path"], "rows": info.get("rows"), "size": info.get("size"), "cols": cols, "v": 4}
 
 
 def _read_saved() -> dict:
