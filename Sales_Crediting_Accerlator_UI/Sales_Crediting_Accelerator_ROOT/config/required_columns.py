@@ -6,7 +6,7 @@ REQUIRED_COLUMNS = {
             "NPI ID",
             "Product ID",
             "Product Name",
-            "Week Date",
+            "Prescription Date",
             "TRX",
             "Distribution Channel",
         ],
