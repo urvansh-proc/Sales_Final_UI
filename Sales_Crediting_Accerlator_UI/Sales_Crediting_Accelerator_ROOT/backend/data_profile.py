@@ -18,7 +18,7 @@ from config.settings import PROFILE_PATH
 
 # source file -> {what we read: required column key in the mapping}
 SOURCES = {
-    "plpd": {"product": "Product Name", "date": "Week Date"},
+    "plpd": {"product": "Product Name", "date": "Prescription Date"},
     "ztt": {"territory": "Territory Code"},
 }
 
@@ -33,7 +33,7 @@ def _signature(fid: str, files: dict, mapping: dict):
     if not all(cols.values()):
         return None
     # "v" changes when the profile gains new content, so older saved profiles are rebuilt
-    return {"path": info["path"], "rows": info.get("rows"), "size": info.get("size"), "cols": cols, "v": 2}
+    return {"path": info["path"], "rows": info.get("rows"), "size": info.get("size"), "cols": cols, "v": 3}
 
 
 def _read_saved() -> dict:
@@ -170,10 +170,10 @@ def profile_problems(profile: dict) -> list:
     if plpd.get("error"):
         problems.append(f"PLPD could not be read: {plpd['error']}")
     elif plpd.get("date_rows") and not plpd.get("date_parsed"):
-        problems.append("None of the PLPD 'Week Date' values could be read as dates. Check the mapped column.")
+        problems.append("None of the PLPD 'Prescription Date' values could be read as dates. Check the mapped column.")
     elif plpd.get("date_rows") and plpd["date_parsed"] < plpd["date_rows"]:
         bad = plpd["date_rows"] - plpd["date_parsed"]
-        problems.append(f"{bad:,} PLPD rows have a 'Week Date' that is blank or not a valid date.")
+        problems.append(f"{bad:,} PLPD rows have a 'Prescription Date' that is blank or not a valid date.")
     if ztt.get("error"):
         problems.append(f"ZTT could not be read: {ztt['error']}")
     return problems
