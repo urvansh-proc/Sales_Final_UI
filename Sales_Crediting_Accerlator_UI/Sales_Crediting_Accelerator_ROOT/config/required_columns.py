@@ -34,7 +34,7 @@ REQUIRED_COLUMNS = {
         "display_name": "ZTT",
         "required_columns": [
             "ZIP",
-            "Territory Code",
+            "Territory Name",
         ],
     },
 
