@@ -183,7 +183,7 @@ with main:
     else:
         year = c_year.text_input("Year", key="cfg_year_txt", placeholder="e.g. 2026", on_change=_dirty).strip()
         quarter = c_quarter.selectbox("Quarter", QUARTERS, key="cfg_quarter_txt", on_change=_dirty)
-        st.caption("Upload the PLPD file and map its Week Date to choose from the periods in your data.")
+        st.caption("Upload the PLPD file and map its Prescription Date to choose from the periods in your data.")
     start_text, end_text = _quarter_dates(year, quarter)
     c_start.text_input("Start Date", value=start_text, disabled=True)
     c_end.text_input("End Date", value=end_text, disabled=True)
