@@ -339,12 +339,18 @@ def _code_text(series: pd.Series) -> pd.Series:
     return series.astype("string").str.strip()
 
 
-def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None):
+def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None, period=None):
     """
-    Credited TRX by territory. The open TRX is credited to the open territory and the
-    closed TRX to the closed territory, so each territory gets the open TRX of the rows
-    where it is the open territory plus the closed TRX of the rows where it is the
+    Sales, filtered sales and credits by territory. The open TRX is credited to the open
+    territory and the closed TRX to the closed territory, so each territory gets the open TRX
+    of the rows where it is the open territory plus the closed TRX of the rows where it is the
     closed territory. `names` is {territory code: territory name} from the ZTT file.
+
+    Same definitions as the product cards on the Results page:
+      Total Sales    = every row
+      Filtered Sales = the 'Not Credit' rows inside the quarter (`period` = quarter_bounds(...))
+      Total Credits  = the 'Eligible' rows (Open TRX + Closed TRX columns show its two parts)
+    Filtered Sales is left empty when the output has no eligibility status column.
     """
     open_t, closed_t = find_territory_columns(df)
     open_x = _find_first(df, ("opentrx",))
@@ -356,19 +362,36 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
         d = detect_columns(df, mapping)
         return None if not d["territory"] else _summary(df, d["territory"], d["measures"])
 
-    df = df[eligible_mask(df)]                       # only Eligible rows are credited to a territory
-    parts = [df.groupby(_code_text(df[t]))[x].sum().rename(label) for t, x, label in sides]
-    out = pd.concat(parts, axis=1).fillna(0)
+    def by_territory(rows: pd.DataFrame) -> pd.Series:
+        """Open TRX by open territory + closed TRX by closed territory, for the given rows."""
+        parts = [rows.groupby(_code_text(rows[t]))[x].sum() for t, x, _ in sides]
+        return pd.concat(parts, axis=1).fillna(0).sum(axis=1)
+
+    eligible = df[eligible_mask(df)]                  # only Eligible rows are credited to a territory
+    parts = [eligible.groupby(_code_text(eligible[t]))[x].sum().rename(label) for t, x, label in sides]
+    credited = pd.concat(parts, axis=1)
+
+    not_credit = _not_credit_rows(df, period)
+    filtered = by_territory(not_credit) if not_credit is not None else None
+
+    out = pd.concat([by_territory(df).rename("Total Sales"), credited], axis=1)
+    if filtered is not None:
+        out["Filtered Sales"] = filtered
+    out = out.fillna(0)                               # a territory can have sales but no credits (or the reverse)
     out.index.name = "Territory Code"
     out = out.reset_index()
+    if filtered is None:
+        out["Filtered Sales"] = float("nan")
 
     labels = [label for _, _, label in sides]
-    out["Credited TRX"] = out[labels].sum(axis=1)
-    for c in labels + ["Credited TRX"]:
+    out["Total Credits"] = out[labels].sum(axis=1)
+    columns = ["Territory Code", "Total Sales", "Filtered Sales"] + labels + ["Total Credits"]
+    out = out[columns]
+    for c in columns[1:]:
         out[c] = out[c].round(2)
     if names:
         out.insert(1, "Territory Name", out["Territory Code"].map(names).fillna(""))
-    return out.sort_values("Credited TRX", ascending=False).reset_index(drop=True)
+    return out.sort_values("Total Credits", ascending=False).reset_index(drop=True)
 
 
 def run_checks(output, config, files, mapping, required_files, required_columns, last_run,
