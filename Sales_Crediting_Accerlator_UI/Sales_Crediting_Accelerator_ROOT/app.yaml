@@ -35,10 +35,10 @@ env:
   - name: STREAMLIT_THEME_BASE
     value: "light"
   - name: STREAMLIT_THEME_PRIMARY_COLOR
-    value: "#0b5d46"
+    value: "#0b4bc8"
   - name: STREAMLIT_THEME_BACKGROUND_COLOR
-    value: "#f1f6f3"
+    value: "#f3f7fd"
   - name: STREAMLIT_THEME_SECONDARY_BACKGROUND_COLOR
-    value: "#e2eee8"
+    value: "#e6effc"
   - name: STREAMLIT_THEME_TEXT_COLOR
-    value: "#0e1f1a"
+    value: "#0b1b3f"

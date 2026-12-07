@@ -166,7 +166,7 @@ def _file_picker(file_id: str) -> None:
         html('<div class="sc-status">Waiting for file</div>')
 
 
-main, side = st.columns([3.1, 1.1], gap="large")
+main, side = st.columns([2.9, 1.25], gap="large")
 
 with main:
     for note in profile_problems(profile):
