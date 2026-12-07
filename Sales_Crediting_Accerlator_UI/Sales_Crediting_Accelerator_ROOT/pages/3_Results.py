@@ -182,7 +182,7 @@ with tab_hcp:
     if table is None:
         st.info("The HCP summary needs an NPI, a product name and a TRX column in the output, and one of them was not found.")
     else:
-        shown = apply_filters(table, [c for c in table.columns if c != "Total TRX"], f"{scope}_hcp")
+        shown = apply_filters(table, [c for c in table.columns if c not in ("Total TRX", "Total NRX")], f"{scope}_hcp")
         show_table(prettify(shown), key=f"{scope}_hcp_table")
         if "HCP Name" not in table.columns:
             st.caption("The job output and the uploaded PLPD file have no first name or last name column, so the HCP name is not shown.")
