@@ -2,7 +2,7 @@
 
 from backend.ui import empty_state, footer, html, page_title, setup_page
 
-setup_page("QC report", step=4)
+setup_page("QC report", step=5)
 
 from html import escape
 
@@ -44,8 +44,8 @@ html("".join(
 
 st.write("")
 b1, b2 = st.columns(2)
-if b1.button("← Back to results", use_container_width=True):
-    st.switch_page("pages/3_Results.py")
+if b1.button("← Back to customer level detail", use_container_width=True):
+    st.switch_page("pages/7_Customer_Level_Detail.py")
 if b2.button("Go to downloads →", type="primary", use_container_width=True):
     st.switch_page("pages/6_Downloads.py")
 

@@ -6,6 +6,8 @@ setup_page("Run history")
 
 import streamlit as st
 
+from backend.tables import show_table
+
 from backend.app_state import get_recent_runs
 from backend.page_data import csv_bytes, history_frame
 from backend.pipeline_runner import job_configured
@@ -46,10 +48,7 @@ if frame.empty:
     if mid.button("Start a crediting cycle →", type="primary", use_container_width=True):
         st.switch_page("app.py")
 else:
-    st.dataframe(
-        frame, use_container_width=True, hide_index=True,
-        column_config={"Databricks run": st.column_config.LinkColumn("Databricks run", display_text="Open")},
-    )
+    show_table(frame, key="run_history", links={"Databricks run": "Open"}, sortable=False)
 
     st.subheader("Saved output")
     if not saved:

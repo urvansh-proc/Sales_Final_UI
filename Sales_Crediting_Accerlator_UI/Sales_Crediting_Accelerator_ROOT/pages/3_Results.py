@@ -9,12 +9,13 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from backend import pipeline_runner as runner
 from backend.config_manager import get_config, period_label
 from backend.formatting import prettify
-from backend.output_manager import clear_output, load_latest_output, load_saved_output
+from backend.output_manager import clear_output
+from backend.results_source import load_output
+from backend.tables import show_table
 from backend.page_data import hcp_name_lookup, stale_notice, territory_name_lookup
-from backend.run_archive import load_saved_rules, saved_runs
+from backend.run_archive import load_saved_rules
 from backend.summaries import (
     allocated_trx, credited_trx, detect_columns, find_npi_column, find_territory_columns, find_trx_column, excluded_hcp_summary, hcp_summary,
     product_kpis, quarter_bounds, territory_summary,
@@ -33,47 +34,8 @@ if archive_warning:
     st.warning(archive_warning)
 
 # ---- which output is shown: a saved run (chosen on Run history) or the latest run
-view_id = st.session_state.get("view_run_id")
-saved = None
-if view_id:
-    saved = saved_runs().get(str(view_id))
-    if saved is None:
-        st.session_state.pop("view_run_id", None)
-        view_id = None
-
-if view_id:
-    try:
-        output = load_saved_output(view_id)
-    except Exception as exc:
-        st.error(f"Could not load the saved output: {exc}")
-        st.stop()
-    if output is None:
-        st.error(f"The saved output of run {view_id} could not be found in the Volume.")
-        if st.button("Back to latest results"):
-            st.session_state.pop("view_run_id", None)
-            st.rerun()
-        st.stop()
-    st.info(f"Showing the saved output of run {view_id}, started {format_time(saved.get('start_ms'))}. "
-            "This is not the latest run.")
-else:
-    if runner.is_running(runner.get_run()):
-        st.info("A crediting run is in progress.")
-        st.page_link("pages/2_Data_and_Mapping.py", label="Follow the run →")
-
-    try:
-        output = load_latest_output()
-    except Exception as exc:
-        st.error(f"Could not load results from the Volume: {exc}")
-        st.stop()
-
-    if output is None:
-        empty_state("", "No crediting run yet",
-                    "Configure your rules, map the input files, then run the calculation to see national, territory and HCP summaries.")
-        _, mid, _ = st.columns([2, 1.4, 2])
-        if mid.button("Go to data & mapping →", type="primary", use_container_width=True):
-            st.switch_page("pages/2_Data_and_Mapping.py")
-        footer()
-        st.stop()
+output, view_id, saved = load_output(
+    "Configure your rules, map the input files, then run the calculation to see national, territory and HCP summaries.")
 
 df = output["df"]
 mapping = st.session_state.get("column_mapping", {})
@@ -153,7 +115,7 @@ if view_id:
                 [{"Rule": str(k).replace("_", " ").capitalize(),
                   "Value": ", ".join(map(str, v)) if isinstance(v, list) else str(v)} for k, v in rules.items()]
             )
-            st.dataframe(shown, use_container_width=True, hide_index=True)
+            show_table(shown, key="rules_used", sortable=False)
 else:
     a1, a2, _ = st.columns([1, 1, 4])
     if a1.button("Refresh", use_container_width=True):
@@ -177,13 +139,11 @@ else:
             st.session_state.pop("confirm_clear_results", None)
             st.rerun()
 
-# ---- tables
-tab_terr, tab_rows, tab_hcp, tab_excl = st.tabs(
-    ["Territory summary", "Row-level detail", "HCP summary", "Excluded HCP summary"])
+# ---- tables (row-level detail and the excluded HCP summary are on the Customer level detail page)
+tab_terr, tab_hcp = st.tabs(["Territory summary", "HCP summary"])
 
 # filters start empty whenever the output changes or another run is opened
 scope = f"{view_id or 'latest'}_{output.get('updated_ms')}"
-limit = 10_000
 
 with tab_terr:
     table = territory_summary(df, mapping, territory_name_lookup(),
@@ -198,51 +158,23 @@ with tab_terr:
             html(grouped)
             st.caption("Shown in whole numbers. The download has the exact values.")
         else:
-            st.dataframe(prettify(shown), use_container_width=True, hide_index=True)
-
-with tab_rows:
-    shown = apply_filters(
-        df, filter_columns(df, [find_npi_column(df, mapping), found["product"], found["territory"],
-                                *find_territory_columns(df)]),
-        f"{scope}_rows")
-    if len(shown) > limit:
-        st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the CSV for everything.")
-    st.dataframe(prettify(shown.head(limit)), use_container_width=True, hide_index=True)
+            show_table(prettify(shown), key=f"{scope}_territory_table")
 
 with tab_hcp:
-    table = hcp_summary(df, mapping, hcp_name_lookup())
+    table = hcp_summary(df, mapping, hcp_name_lookup(), territory_name_lookup())
     if table is None:
         st.info("The HCP summary needs an NPI, a product name and a TRX column in the output, and one of them was not found.")
     else:
         shown = apply_filters(table, [c for c in table.columns if c != "Total TRX"], f"{scope}_hcp")
-        if len(shown) > limit:
-            st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the HCP summary for everything.")
-        st.dataframe(prettify(shown.head(limit)), use_container_width=True, hide_index=True)
+        show_table(prettify(shown), key=f"{scope}_hcp_table")
         if "HCP Name" not in table.columns:
             st.caption("The job output and the uploaded PLPD file have no first name or last name column, so the HCP name is not shown.")
-
-with tab_excl:
-    st.caption("HCPs whose sales were excluded by the inclusion/exclusion parameters (Specialty, Distribution) "
-               "within the crediting quarter.")
-    table = excl_table
-    if table is None:
-        st.info("The excluded HCP summary needs an eligibility status column, plus an NPI, a product name and a TRX "
-                "column in the output, and one of them was not found.")
-    elif table.empty:
-        st.success("No HCPs were excluded by the inclusion/exclusion parameters in this run.")
-    else:
-        shown = apply_filters(table, [c for c in table.columns if c != "Excluded TRX"], f"{scope}_excluded")
-        if len(shown) > limit:
-            st.caption(f"Showing the first {limit:,} of {len(shown):,} rows. Download the excluded HCP summary for everything.")
-        st.dataframe(prettify(shown.head(limit)), use_container_width=True, hide_index=True)
-        if "Exclusion Reason" not in table.columns:
-            st.caption("The output has no exclusion reason column, so the reason is not shown.")
 
 st.write("")
 n1, n2 = st.columns([1, 1])
 if n1.button("← Back to data", use_container_width=True):
     st.switch_page("pages/2_Data_and_Mapping.py")
-if n2.button("Continue to QC report →", type="primary", use_container_width=True):
-    st.switch_page("pages/4_QC_Report.py")
+if n2.button("Continue to customer level detail →", type="primary", use_container_width=True):
+    st.switch_page("pages/7_Customer_Level_Detail.py")
 
 footer()
