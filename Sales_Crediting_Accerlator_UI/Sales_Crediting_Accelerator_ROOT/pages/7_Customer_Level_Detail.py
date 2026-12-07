@@ -15,9 +15,9 @@ from backend.page_data import hcp_name_lookup, stale_notice
 from backend.results_source import load_output
 from backend.run_archive import load_saved_rules
 from backend.summaries import (
-    detect_columns, excluded_hcp_summary, find_npi_column, find_territory_columns, quarter_bounds,
+    detect_columns, excluded_hcp_summary, find_credit_status_column, find_npi_column, quarter_bounds,
 )
-from backend.table_filters import apply_filters, filter_columns
+from backend.table_filters import apply_filters
 from backend.tables import show_table
 
 page_title("Customer level detail", "Row-level crediting output and the HCPs whose sales were excluded.")
@@ -41,9 +41,9 @@ scope = f"{view_id or 'latest'}_{output.get('updated_ms')}"
 tab_rows, tab_excl = st.tabs(["Row-level detail", "Excluded HCP summary"])
 
 with tab_rows:
+    # only three filters: NPI, product name and credit status
     shown = apply_filters(
-        df, filter_columns(df, [find_npi_column(df, mapping), found["product"], found["territory"],
-                                *find_territory_columns(df)]),
+        df, [find_npi_column(df, mapping), found["product"], find_credit_status_column(df)],
         f"{scope}_rows")
     show_table(prettify(reorder_columns(shown)), key=f"{scope}_rows_table", default_size=100)
 
