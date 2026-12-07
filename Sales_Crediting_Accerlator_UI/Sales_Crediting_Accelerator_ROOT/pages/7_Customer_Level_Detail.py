@@ -10,7 +10,7 @@ setup_page("Customer level detail", step=4)
 import streamlit as st
 
 from backend.config_manager import get_config
-from backend.formatting import prettify
+from backend.formatting import prettify, reorder_columns
 from backend.page_data import hcp_name_lookup, stale_notice
 from backend.results_source import load_output
 from backend.run_archive import load_saved_rules
@@ -45,7 +45,7 @@ with tab_rows:
         df, filter_columns(df, [find_npi_column(df, mapping), found["product"], found["territory"],
                                 *find_territory_columns(df)]),
         f"{scope}_rows")
-    show_table(prettify(shown), key=f"{scope}_rows_table", default_size=100)
+    show_table(prettify(reorder_columns(shown)), key=f"{scope}_rows_table", default_size=100)
 
 with tab_excl:
     st.caption("HCPs whose sales were excluded by the inclusion/exclusion parameters (Specialty, Distribution) "
