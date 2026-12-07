@@ -25,7 +25,7 @@ section[data-testid="stSidebar"] > div{background:var(--sc-side)!important}
 [data-testid="stSidebarUserContent"]{counter-reset:nav; padding-top:1.1rem!important}
 [data-testid="stSidebar"] *{color:#dbe6fb}
 .sc-logobox{background:#fff;border-radius:14px;padding:.7rem .9rem;margin:.1rem 0 1rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px -8px rgba(0,0,0,.45)}
-.sc-logobox img{width:100%;max-width:11.5rem;height:auto;display:block}
+.sc-logobox img{width:100%;max-width:9rem;height:auto;display:block}
 .sc-brand{margin:.1rem 0 1.5rem .3rem;padding-left:.7rem;border-left:3px solid var(--sc-accent)}
 .sc-brand-t{font-weight:700;font-size:1.05rem;line-height:1.15;color:#fff!important;letter-spacing:-.01em}
 .sc-brand-s{font-size:.82rem;color:#9fb3e3!important;font-weight:500;letter-spacing:.02em}
