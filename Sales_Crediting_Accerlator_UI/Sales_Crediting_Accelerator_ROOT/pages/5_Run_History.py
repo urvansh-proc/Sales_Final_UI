@@ -6,8 +6,6 @@ setup_page("Run history")
 
 import streamlit as st
 
-from backend.tables import show_table
-
 from backend.app_state import get_recent_runs
 from backend.page_data import csv_bytes, history_frame
 from backend.pipeline_runner import job_configured
@@ -48,7 +46,21 @@ if frame.empty:
     if mid.button("Start a crediting cycle →", type="primary", use_container_width=True):
         st.switch_page("app.py")
 else:
-    show_table(frame, key="run_history", links={"Databricks run": "Open"}, sortable=False)
+    # Click a row to pick that run in "Saved output" below.
+    event = st.dataframe(
+        frame, key="run_history_table", hide_index=True, use_container_width=True,
+        on_select="rerun", selection_mode="single-row",
+        column_config={"Databricks run": st.column_config.LinkColumn("Databricks run", display_text="Open")},
+    )
+    clicked = None
+    if event.selection.rows:
+        clicked = str(frame.iloc[event.selection.rows[0]]["Run ID"])
+    if clicked != st.session_state.get("_history_clicked"):      # a new click (or the click was cleared)
+        st.session_state["_history_clicked"] = clicked
+        if clicked in saved:
+            st.session_state["history_run_choice"] = clicked
+        elif clicked:
+            st.caption(f"Run {clicked} has no saved output, so there is nothing to open for it.")
 
     st.subheader("Saved output")
     if not saved:
@@ -58,7 +70,10 @@ else:
         ordered = sorted(saved.items(), key=lambda kv: kv[1].get("start_ms") or 0, reverse=True)
         labels = {rid: f"{format_time(d.get('start_ms'))}  |  run {rid}" + (f"  |  {d['period']}" if d.get("period") else "")
                   for rid, d in ordered}
-        choice = st.selectbox("Choose a run", [rid for rid, _ in ordered], format_func=labels.get)
+        if st.session_state.get("history_run_choice") not in labels:      # first visit, or that output was deleted
+            st.session_state["history_run_choice"] = ordered[0][0]
+        choice = st.selectbox("Choose a run", [rid for rid, _ in ordered], format_func=labels.get,
+                              key="history_run_choice")
 
         v1, v2, _ = st.columns([1, 1.3, 3])
         if v1.button("View output", type="primary", use_container_width=True):
