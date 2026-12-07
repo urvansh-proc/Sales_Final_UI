@@ -158,19 +158,27 @@ def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: s
     return out[order].sort_values(total_label, ascending=False).reset_index(drop=True)
 
 
-def credited_columns(df: pd.DataFrame):
-    """(open TRX column, closed TRX column) of the output, or None when the output does not have both."""
-    open_x = _find_first(df, ("opentrx",))
-    closed_x = _find_first(df, ("closedtrx",))
+def credited_columns(df: pd.DataFrame, measure: str = "trx"):
+    """(open column, closed column) of a measure ('trx' or 'nrx') in the output, or None when it does not have both."""
+    key = measure.lower()
+    open_x = _find_first(df, (f"open{key}",))
+    closed_x = _find_first(df, (f"closed{key}",))
     return (open_x, closed_x) if open_x and closed_x else None
 
 
-def allocated_trx(df: pd.DataFrame):
-    """open TRX + closed TRX of every row (sales after the territory rule), or None without both columns."""
-    cols = credited_columns(df)
-    if not cols:
-        return None
-    return pd.to_numeric(df[cols[0]], errors="coerce").fillna(0) + pd.to_numeric(df[cols[1]], errors="coerce").fillna(0)
+def allocated_trx(df: pd.DataFrame, measure: str = "trx"):
+    """
+    open + closed of every row (sales after the territory rule) for a measure ('trx' or 'nrx'), or None without
+    both columns. For NRX an output that only has a plain NRX column is used as it is.
+    """
+    cols = credited_columns(df, measure)
+    if cols:
+        return pd.to_numeric(df[cols[0]], errors="coerce").fillna(0) + pd.to_numeric(df[cols[1]], errors="coerce").fillna(0)
+    if measure.lower() != "trx":
+        plain = _find_first(df, (measure.lower(),))
+        if plain:
+            return pd.to_numeric(df[plain], errors="coerce").fillna(0)
+    return None
 
 
 def eligible_mask(df: pd.DataFrame) -> pd.Series:
@@ -181,12 +189,34 @@ def eligible_mask(df: pd.DataFrame) -> pd.Series:
     return df[status].astype("string").str.strip().str.lower().eq("eligible").fillna(False)
 
 
-def credited_trx(df: pd.DataFrame):
-    """Credited TRX of every row = open TRX + closed TRX of the Eligible rows (0 for the others); None without both columns."""
-    allocated = allocated_trx(df)
+def credited_trx(df: pd.DataFrame, measure: str = "trx"):
+    """Credited TRX (or NRX) of every row = open + closed of the Eligible rows (0 for the others); None without both columns."""
+    allocated = allocated_trx(df, measure)
     if allocated is None:
         return None
     return allocated.where(eligible_mask(df), 0)
+
+
+def find_credit_status_column(df: pd.DataFrame):
+    """The credit status column of the output (credit_status, else eligibility_status), or None."""
+    return _find_first(df, ("creditstatus", "eligibilitystatus"))
+
+
+def measure_totals(df: pd.DataFrame, measure: str, period=None):
+    """
+    {"total", "filtered", "credits"} of one measure ('trx' or 'nrx') over the whole output, or None when the
+    output has no column for it. "filtered" is None when the output has no eligibility status column.
+      total = every row, filtered = the 'Not Credit' rows inside the quarter, credits = the 'Eligible' rows
+    """
+    total = allocated_trx(df, measure)
+    if total is None:
+        return None
+    rows = _not_credit_rows(df, period)
+    return {
+        "total": total.sum(),
+        "filtered": None if rows is None else total[df.index.isin(rows.index)].sum(),
+        "credits": credited_trx(df, measure).sum(),
+    }
 
 
 def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None, territory_names: dict | None = None):
@@ -272,43 +302,57 @@ def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: d
     return _hcp_table(rows, mapping, names, "Excluded TRX", _find_first(df, ("exclusionreason",)))
 
 
+def metric_names(label: str) -> list:
+    """Names of the three figures of a measure: ["Total TRX", "Filtered TRX", "Total Credits (TRX)"]."""
+    return [f"Total {label}", f"Filtered {label}", f"Total Credits ({label})"]
+
+
 def product_kpis(df: pd.DataFrame, mapping: dict | None = None, period=None):
     """
-    One row per product: Total Sales, Filtered Sales and Total Credits (open TRX + closed TRX).
-      Total Sales    = every row
-      Filtered Sales = the 'Not Credit' rows inside the quarter (same rows as the Excluded HCP summary)
-      Total Credits  = the 'Eligible' rows
+    One row per product with three figures for TRX and, when the output has NRX, three for NRX
+    (open + closed of each):
+      Total TRX / NRX    = every row
+      Filtered TRX / NRX = the 'Not Credit' rows inside the quarter (same rows as the Excluded HCP summary)
+      Total Credits      = the 'Eligible' rows
     A figure the output cannot give (no eligibility status column) is left empty. None without a product column.
     """
     product = detect_columns(df, mapping)["product"]
     if not product:
         return None
-    sales = allocated_trx(df)
-    if sales is None:                                  # output without open / closed TRX: plain TRX
-        trx = find_trx_column(df, mapping)
-        if not trx:
-            return None
-        sales = pd.to_numeric(df[trx], errors="coerce").fillna(0)
-
     rows = _not_credit_rows(df, period)
-    work = pd.DataFrame({"p": df[product], "sales": sales})
-    if rows is None:
-        work["filtered"] = float("nan")
-    else:
-        work["filtered"] = sales.where(df.index.isin(rows.index), 0)
-    credited = credited_trx(df)
-    if credited is not None:
-        work["credits"] = credited
-    elif rows is not None:
-        work["credits"] = work["sales"] - work["filtered"]
-    else:
-        work["credits"] = float("nan")
 
-    out = work.groupby("p", dropna=False)[["sales", "filtered", "credits"]].sum(min_count=1).reset_index()
-    out.columns = ["Product Name", "Total Sales", "Filtered Sales", "Total Credits"]
-    for c in out.columns[1:]:
-        out[c] = out[c].round(2)
-    return out.sort_values("Total Sales", ascending=False).reset_index(drop=True)
+    out = None
+    for measure in ("trx", "nrx"):
+        sales = allocated_trx(df, measure)
+        if sales is None and measure == "trx":         # output without open / closed TRX: plain TRX
+            trx = find_trx_column(df, mapping)
+            if not trx:
+                return None
+            sales = pd.to_numeric(df[trx], errors="coerce").fillna(0)
+        if sales is None:                              # no NRX in this output
+            continue
+
+        work = pd.DataFrame({"p": df[product], "sales": sales})
+        if rows is None:
+            work["filtered"] = float("nan")
+        else:
+            work["filtered"] = sales.where(df.index.isin(rows.index), 0)
+        credited = credited_trx(df, measure)
+        if credited is not None:
+            work["credits"] = credited
+        elif rows is not None:
+            work["credits"] = work["sales"] - work["filtered"]
+        else:
+            work["credits"] = float("nan")
+
+        part = work.groupby("p", dropna=False)[["sales", "filtered", "credits"]].sum(min_count=1).reset_index()
+        part.columns = ["Product Name", *metric_names(measure.upper())]
+        for c in part.columns[1:]:
+            part[c] = part[c].round(2)
+        out = part if out is None else out.merge(part, on="Product Name", how="left")
+    if out is None:
+        return None
+    return out.sort_values("Total TRX", ascending=False).reset_index(drop=True)
 
 
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
@@ -363,50 +407,61 @@ def _code_text(series: pd.Series) -> pd.Series:
     return series.astype("string").str.strip()
 
 
-TERRITORY_METRICS = ["Total Sales", "Filtered Sales", "Total Credits"]
-TERRITORY_SEP = " - "          # wide column names look like "Dermacline - Total Sales"
+TERRITORY_METRICS = metric_names("TRX") + metric_names("NRX")
+TERRITORY_SEP = " - "          # wide column names look like "Dermacline - Total TRX"
 
 
 def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None, period=None):
     """
-    Territory summary: one row per territory name; for every product three columns
-    ("<product> - Total Sales", "<product> - Filtered Sales", "<product> - Total Credits").
+    Territory summary: one row per territory name; for every product the three TRX figures
+    ("<product> - Total TRX", "<product> - Filtered TRX", "<product> - Total Credits (TRX)") and, when the
+    output has open / closed NRX, the same three for NRX.
 
-    The open TRX is credited to the open territory and the closed TRX to the closed territory,
+    The open figure is credited to the open territory and the closed figure to the closed territory,
     so a territory gets the open TRX of the rows where it is the open territory plus the closed
     TRX of the rows where it is the closed territory. Same definitions as the product cards:
-      Total Sales    = every row
-      Filtered Sales = the 'Not Credit' rows inside the quarter (`period` = quarter_bounds(...))
-      Total Credits  = the 'Eligible' rows
-    Filtered Sales is left empty when the output has no eligibility status column.
+      Total      = every row
+      Filtered   = the 'Not Credit' rows inside the quarter (`period` = quarter_bounds(...))
+      Credits    = the 'Eligible' rows
+    Filtered is left empty when the output has no eligibility status column.
     The ZTT "Territory Name" column is the territory identifier; `names` is an optional
     {code: name} lookup for output that still holds codes.
     """
     open_t, closed_t = find_territory_columns(df)
-    open_x = _find_first(df, ("opentrx",))
-    closed_x = _find_first(df, ("closedtrx",))
-    sides = [(t, x) for t, x in ((open_t, open_x), (closed_t, closed_x)) if t and x]
+    measures = []                                   # [(label, [(territory column, figure column), ...])]
+    for key in ("trx", "nrx"):
+        cols = credited_columns(df, key)
+        if not cols:
+            continue
+        sides = [(t, x) for t, x in ((open_t, cols[0]), (closed_t, cols[1])) if t and x]
+        if sides:
+            measures.append((key.upper(), sides))
 
-    if not sides:                      # an output without open / closed columns: group by any territory column
+    if not measures or measures[0][0] != "TRX":     # an output without open / closed columns: group by any territory column
         d = detect_columns(df, mapping)
         return None if not d["territory"] else _summary(df, d["territory"], d["measures"])
 
-    def by_territory(rows: pd.DataFrame) -> pd.Series:
-        """Open TRX by open territory + closed TRX by closed territory, for the given rows."""
+    def by_territory(rows: pd.DataFrame, sides: list) -> pd.Series:
+        """Open figure by open territory + closed figure by closed territory, for the given rows."""
         parts = [rows.groupby(_code_text(rows[t]))[x].sum() for t, x in sides]
         return pd.concat(parts, axis=1).fillna(0).sum(axis=1)
 
     has_status = _not_credit_rows(df, period) is not None
+    wanted = [name for label, _ in measures for name in metric_names(label)]
 
     def figures(sub: pd.DataFrame) -> pd.DataFrame:
-        parts = [by_territory(sub).rename("Total Sales")]
-        if has_status:
-            parts.append(by_territory(_not_credit_rows(sub, period)).rename("Filtered Sales"))
-        parts.append(by_territory(sub[eligible_mask(sub)]).rename("Total Credits"))
+        parts = []
+        for label, sides in measures:
+            total, filtered, credits = metric_names(label)
+            parts.append(by_territory(sub, sides).rename(total))
+            if has_status:
+                parts.append(by_territory(_not_credit_rows(sub, period), sides).rename(filtered))
+            parts.append(by_territory(sub[eligible_mask(sub)], sides).rename(credits))
         res = pd.concat(parts, axis=1)
-        if not has_status:
-            res["Filtered Sales"] = float("nan")
-        return res[TERRITORY_METRICS]
+        for name in wanted:
+            if name not in res.columns:             # no eligibility status column: Filtered is empty
+                res[name] = float("nan")
+        return res[wanted]
 
     product = detect_columns(df, mapping)["product"]
     if product:
@@ -418,11 +473,11 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
     frames = []
     for label, sub in groups:
         res = figures(sub)
-        res.columns = [f"{label}{TERRITORY_SEP}{m}" for m in TERRITORY_METRICS]
+        res.columns = [f"{label}{TERRITORY_SEP}{m}" for m in wanted]
         frames.append(res)
     wide = pd.concat(frames, axis=1)
     for c in wide.columns:             # a territory with no rows for a product has 0, not blank
-        if has_status or not c.endswith("Filtered Sales"):
+        if has_status or (TERRITORY_SEP + "Filtered ") not in c:
             wide[c] = wide[c].fillna(0)
     wide.index.name = "Territory Code"
     out = wide.reset_index()
@@ -436,7 +491,7 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
     out = out.groupby("Territory Name", as_index=False)[value_cols].sum(min_count=1)   # same name = one row
     for c in value_cols:
         out[c] = out[c].round(2)
-    credit_cols = [c for c in value_cols if c.endswith("Total Credits")]
+    credit_cols = [c for c in value_cols if c.endswith("Total Credits (TRX)")]
     order = out[credit_cols].sum(axis=1).sort_values(ascending=False).index
     return out.loc[order].reset_index(drop=True)
 
