@@ -50,7 +50,7 @@ a[data-testid="stPageLink-NavLink"][href$="Downloads"][aria-current="page"]::bef
 /* ---------- Top bar + stepper ---------- */
 .sc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:.9rem}
 .sc-toplogo{display:none;margin-bottom:.55rem}
-.sc-toplogo img{height:2.9rem;width:auto;display:block}
+.sc-toplogo img{height:2.4rem;width:auto;display:block}
 .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .sc-toplogo{display:block}
 .sc-crumb{font-size:.95rem;color:var(--sc-muted);font-weight:500} .sc-crumb b{display:block;color:var(--sc-ink);font-size:1rem;margin-top:.15rem;font-weight:700}
 .sc-chips{display:flex;gap:.5rem;flex-wrap:wrap}
