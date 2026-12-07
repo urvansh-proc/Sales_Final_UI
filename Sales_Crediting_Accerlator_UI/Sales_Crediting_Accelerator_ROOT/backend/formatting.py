@@ -39,3 +39,57 @@ def prettify(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     out.columns = names
     return out
+
+
+# ---- column order of the Row-level detail table --------------------------------
+# Each entry lists the names a column may have in the job output (letters and digits only,
+# lower case), so "Open_Specialty", "open specialty" and "OPEN_SPECIALITY" all match.
+ROW_DETAIL_ORDER = [
+    ("npi", "npiid"),
+    ("creditstatus",),
+    ("prescriberfirstname", "firstname", "npifirstname"),
+    ("prescriberlastname", "lastname", "npilastname"),
+    ("productid",),
+    ("productname",),
+    ("prescriptiondate",),
+    ("week",),
+    ("openspecialty", "openspeciality"),
+    ("closedspecialty", "closedspeciality"),
+    ("openzip",),
+    ("closedzip",),
+    ("openterr", "openterritory", "openterritorycode"),
+    ("closedterr", "closedterritory", "closedterritorycode"),
+    ("distributionchannelcodecot",),
+    ("distributionfilemode",),
+    ("distributionflag",),
+    ("openspecapprovflag", "openspecapprovedflag"),
+    ("closedspecapprovflag", "closedspecapprovedflag"),
+    ("customerflag",),
+    ("terrflag",),
+    ("trx",),
+    ("eligibilitystatus", "eligibility"),
+    ("exclusionreason",),
+    ("opentrx",),
+    ("closedtrx",),
+]
+
+
+def reorder_columns(df: pd.DataFrame, order=ROW_DETAIL_ORDER) -> pd.DataFrame:
+    """Columns in the wanted order. A column not in the list goes after the listed ones, in its old order."""
+    def key(name):
+        return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+    by_key = {}
+    for column in df.columns:
+        by_key.setdefault(key(column), column)
+
+    first, used = [], set()
+    for aliases in order:
+        for alias in aliases:
+            column = by_key.get(alias)
+            if column is not None and column not in used:
+                first.append(column)
+                used.add(column)
+                break
+    rest = [c for c in df.columns if c not in used]
+    return df[first + rest]
