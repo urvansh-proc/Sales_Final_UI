@@ -110,8 +110,9 @@ def _find_name_column(df: pd.DataFrame, word: str):
     return None
 
 
-def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: str | None = None, trx_col: str | None = None):
-    """Shared by the HCP summary and the excluded HCP summary: HCP ID, HCP Name, Product Name [, reason], total TRX."""
+def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: str | None = None, trx_col: str | None = None,
+               territory_col: str | None = None):
+    """Shared by the HCP summary and the excluded HCP summary: HCP ID, HCP Name, Product Name [, Territory Name] [, reason], total TRX."""
     npi = find_npi_column(df, mapping)
     product = detect_columns(df, mapping)["product"]
     trx = trx_col or find_trx_column(df, mapping)
@@ -138,18 +139,21 @@ def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: s
         aggs["HCP Name"] = ("__hcp_name", "first")
     aggs[total_label] = (trx, "sum")
 
-    keys = [npi, product] + ([reason_col] if reason_col else [])
+    keys = [npi, product] + ([territory_col] if territory_col else []) + ([reason_col] if reason_col else [])
     out = work.groupby(keys, dropna=False).agg(**aggs).reset_index()
     if not has_name and names:
         out["HCP Name"] = out[npi].astype(str).str.replace(r"\.0$", "", regex=True).map(names).fillna("")
         has_name = True
     rename = {npi: "HCP ID", product: "Product Name"}
+    if territory_col:
+        rename[territory_col] = "Territory Name"
     if reason_col:
         rename[reason_col] = "Exclusion Reason"
     out = out.rename(columns=rename)
     if reason_col:
         out["Exclusion Reason"] = out["Exclusion Reason"].fillna("(not specified)")
     order = (["HCP ID"] + (["HCP Name"] if has_name else []) + ["Product Name"]
+             + (["Territory Name"] if territory_col else [])
              + (["Exclusion Reason"] if reason_col else []) + [total_label])
     return out[order].sort_values(total_label, ascending=False).reset_index(drop=True)
 
@@ -185,13 +189,33 @@ def credited_trx(df: pd.DataFrame):
     return allocated.where(eligible_mask(df), 0)
 
 
-def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None):
+def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | None = None, territory_names: dict | None = None):
     """
-    HCP summary at HCP and product level: HCP ID (NPI), HCP Name (first and last name
-    combined), Product Name and Total TRX. The name comes from the output's first / last
-    name columns; when it has none, from `names` ({NPI: name}, read from the PLPD file).
-    HCP Name is left out when neither source has names.
+    HCP summary: HCP ID (NPI), HCP Name (first and last name combined), Product Name, Territory Name and
+    Total TRX. The name comes from the output's first / last name columns; when it has none, from `names`
+    ({NPI: name}, read from the PLPD file). HCP Name is left out when neither source has names.
+
+    Total TRX is the credited TRX (Eligible rows) of the HCP and product in that territory: the open TRX
+    goes to the open territory and the closed TRX to the closed territory, so an HCP whose credit is split
+    has one row per territory. Without open / closed TRX and territory columns the summary has no territory.
+    `territory_names` is an optional {code: name} lookup for output that still holds territory codes.
     """
+    columns = credited_columns(df)
+    open_t, closed_t = find_territory_columns(df)
+    if columns and open_t and closed_t:
+        eligible = df[eligible_mask(df)]
+        pieces = []
+        for terr, trx in ((open_t, columns[0]), (closed_t, columns[1])):
+            part = eligible.assign(__terr=_code_text(eligible[terr]),
+                                   __credited_trx=pd.to_numeric(eligible[trx], errors="coerce").fillna(0))
+            pieces.append(part[part["__credited_trx"] != 0])      # this side holds none of the row's TRX
+        long = pd.concat(pieces, ignore_index=True)
+        if territory_names:
+            mapped = long["__terr"].map(territory_names)
+            long["__terr"] = mapped.where(mapped.notna() & mapped.astype("string").str.strip().ne(""), long["__terr"])
+        long["__terr"] = long["__terr"].astype("string").str.strip().replace("", pd.NA).fillna("(no territory)")
+        return _hcp_table(long, mapping, names, "Total TRX", trx_col="__credited_trx", territory_col="__terr")
+
     credited = credited_trx(df)
     if credited is not None:                      # Total TRX = open TRX + closed TRX of the rows
         return _hcp_table(df.assign(__credited_trx=credited), mapping, names, "Total TRX", trx_col="__credited_trx")
@@ -535,4 +559,3 @@ def run_checks(output, config, files, mapping, required_files, required_columns,
     if plpd:
         add("info", "Output vs PLPD rows", f"{len(df):,} output rows from {int(plpd):,} PLPD input rows.")
     return checks
-                   

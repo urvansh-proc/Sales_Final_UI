@@ -1,5 +1,6 @@
 """Shared page shell: theme, sidebar, top bar, stepper and small HTML helpers."""
 
+import base64
 from datetime import datetime, timezone
 from html import escape
 
@@ -8,13 +9,18 @@ import streamlit as st
 from backend.app_state import initialize_state
 from config.settings import ASSETS_DIR, DISPLAY_TIMEZONE
 
-STEPS = ["Configure", "Data & mapping", "Results", "QC report"]
+STEPS = ["Configure", "Data & mapping", "Results", "Customer level detail", "QC report"]
 
-_PULSE = (
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0a2019" '
-    'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M3 12h4l3-8 4 16 3-8h4"/></svg>'
-)
+LOGO_FILE = "procdna_logo.png"
+
+
+@st.cache_data(show_spinner=False)
+def logo_uri() -> str:
+    """The ProcDNA logo (assets/procdna_logo.png) as a data: URI, or '' when the file is missing."""
+    path = ASSETS_DIR / LOGO_FILE
+    if not path.exists():
+        return ""
+    return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
 
 
 def format_time(epoch_ms, fmt: str = "%d %b %Y, %H:%M") -> str:
@@ -44,12 +50,15 @@ def html(markup: str) -> None:
 
 def _sidebar() -> None:
     with st.sidebar:
-        html(f'<div class="sc-brand"><div class="sc-logo">{_PULSE}</div>'
-             '<div><div class="sc-brand-t">Sales Crediting</div><div class="sc-brand-s">Accelerator</div></div></div>')
+        logo = logo_uri()
+        if logo:
+            html(f'<div class="sc-logobox"><img src="{logo}" alt="ProcDNA"></div>')
+        html('<div class="sc-brand"><div class="sc-brand-t">Sales Crediting</div><div class="sc-brand-s">Accelerator</div></div>')
         html('<div class="sc-side-label">CREDITING CYCLE</div>')
         st.page_link("app.py", label="Configure")
         st.page_link("pages/2_Data_and_Mapping.py", label="Data & mapping")
         st.page_link("pages/3_Results.py", label="Results")
+        st.page_link("pages/7_Customer_Level_Detail.py", label="Customer level detail")
         st.page_link("pages/4_QC_Report.py", label="QC report")
         html('<hr class="sc-side-rule"><div class="sc-side-label">WORKSPACE</div>')
         st.page_link("pages/5_Run_History.py", label="Run history")
@@ -59,7 +68,7 @@ def _sidebar() -> None:
 
 
 def setup_page(title: str, step: int = 0) -> None:
-    """Call first on every page. step = 1..4 shows the stepper; 0 hides it."""
+    """Call first on every page. step = 1..5 shows the stepper; 0 hides it."""
     st.set_page_config(page_title=f"{title} · Sales Crediting Accelerator", layout="wide")
     load_css("theme.css")
     initialize_state()
@@ -75,8 +84,10 @@ def setup_page(title: str, step: int = 0) -> None:
     files = st.session_state.get("uploaded_files", {})
     needed = needed_file_ids(get_config())
     uploaded = sum(1 for fid in needed if files.get(fid, {}).get("path"))
-    html(f'<div class="sc-top"><div class="sc-crumb">Sales Crediting Accelerator'
-         f'<b>{escape(title)}</b></div><div class="sc-chips">'
+    logo = logo_uri()
+    top_logo = f'<div class="sc-toplogo"><img src="{logo}" alt="ProcDNA"></div>' if logo else ""
+    html(f'<div class="sc-top"><div>{top_logo}<div class="sc-crumb">Sales Crediting Accelerator'
+         f'<b>{escape(title)}</b></div></div><div class="sc-chips">'
          f'<span class="sc-chip dot">{escape(period_label())}</span>'
          f'<span class="sc-chip">{uploaded}/{len(needed)} files</span></div></div><hr class="sc-hr">')
 
