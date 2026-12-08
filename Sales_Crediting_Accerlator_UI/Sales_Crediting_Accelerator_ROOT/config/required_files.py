@@ -38,9 +38,6 @@ REQUIRED_FILES = [
         "extensions": ["csv", "xlsx"],
         "required": True,
         "description": "Exclusion records",
-        # Uploaded on the Configure page when this check is switched on;
-        # only required while the check is on.
-        "upload_on": "configure",
         "enabled_by": "customer_list"
     },
     {
@@ -50,9 +47,6 @@ REQUIRED_FILES = [
         "extensions": ["csv", "xlsx"],
         "required": True,
         "description": "Application speciality mapping",
-        # Uploaded on the Configure page when this check is switched on;
-        # only required while the check is on.
-        "upload_on": "configure",
         "enabled_by": "speciality_check"
     },
     {
@@ -62,9 +56,6 @@ REQUIRED_FILES = [
         "extensions": ["csv", "xlsx"],
         "required": True,
         "description": "Distribution hierarchy",
-        # Uploaded on the Configure page when this check is switched on;
-        # only required while the check is on.
-        "upload_on": "configure",
         "enabled_by": "distribution"
     },
     {
@@ -74,9 +65,6 @@ REQUIRED_FILES = [
         "extensions": ["csv", "xlsx"],
         "required": True,
         "description": "Approved ICD codes",
-        # Uploaded on the Configure page when the ICD check is switched on;
-        # only required while the check is on.
-        "upload_on": "configure",
         "enabled_by": "icd_check"
     }
 ]
