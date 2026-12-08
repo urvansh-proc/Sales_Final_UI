@@ -66,5 +66,17 @@ REQUIRED_FILES = [
         # only required while the check is on.
         "upload_on": "configure",
         "enabled_by": "distribution"
+    },
+    {
+        "id": "icd_approved",
+        "display_name": "ICD Approved",
+        "target_table": "dim_icd_approved_v2",
+        "extensions": ["csv", "xlsx"],
+        "required": True,
+        "description": "Approved ICD codes",
+        # Uploaded on the Configure page when the ICD check is switched on;
+        # only required while the check is on.
+        "upload_on": "configure",
+        "enabled_by": "icd_check"
     }
 ]
