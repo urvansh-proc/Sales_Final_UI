@@ -11,7 +11,7 @@ import streamlit as st
 
 from backend import pipeline_runner as runner
 from backend.app_state import clear_files
-from backend.config_manager import get_config, has_saved_config, needed_file_ids, period_is_valid
+from backend.config_manager import get_config, has_saved_config, needed_file_ids, period_is_valid, required_columns_for
 from backend.data_profile import get_profile, profile_problems
 from backend.databricks_client import upload_json
 from backend.output_manager import clear_output
@@ -28,9 +28,10 @@ files = st.session_state.setdefault("uploaded_files", {})
 mapping_state = st.session_state.setdefault("column_mapping", {})
 versions = st.session_state.setdefault("upload_key_version", {})
 NAMES = {f["id"]: f["display_name"] for f in REQUIRED_FILES}
-# Specialty, Customer list and Distribution files are uploaded on the Configure page, so they are not shown here.
+# Specialty, Customer list, Distribution and ICD files are uploaded on the Configure page, so they are not shown here.
 UPLOAD_HERE = [f for f in REQUIRED_FILES if f.get("upload_on") != "configure"]
-NEEDED = needed_file_ids(get_config())     # files the current rules require
+CFG = get_config()
+NEEDED = needed_file_ids(CFG)              # files the current rules require
 
 # ---------------------------------------------------------------- run in progress
 run = runner.get_run()
@@ -68,14 +69,14 @@ left, right = st.columns([4, 1.2])
 with left:
     section("01", "Input files",
             f"Upload the {len(UPLOAD_HERE)} files below. Each file is saved to the Volume as soon as you select it. "
-            "Specialty, Customer list and Distribution files are added on the Configure page.")
+            "Specialty, Customer list, Distribution and ICD files are added on the Configure page.")
 with right:
     st.write("")
     if st.button("Clear files & mapping", use_container_width=True):
         st.session_state["confirm_clear_files"] = True
 
 if st.session_state.get("confirm_clear_files"):
-    st.warning("Delete all uploaded files (including the Specialty, Customer list and Distribution files added on Configure) "
+    st.warning("Delete all uploaded files (including the Specialty, Customer list, Distribution and ICD files added on Configure) "
                "and the column mapping from the Volume? Your rules and results are kept.")
     y, n, _ = st.columns([1.3, 1, 3])
     if y.button("Yes, delete files", type="primary", use_container_width=True):
@@ -143,7 +144,7 @@ for fid, spec in REQUIRED_COLUMNS.items():
     if fid not in NEEDED or not info or not info.get("path"):
         continue
 
-    required = spec["required_columns"]
+    required = required_columns_for(fid, CFG)      # includes PLPD "ICD Code" while the ICD check is on
     names = info.get("column_names") or []
     saved_map = mapping_state.get(fid, {})
     by_name = {_norm(n): n for n in names}
@@ -182,7 +183,7 @@ for note in profile_problems(profile):
     st.warning(note)
 
 mapped_ok = all(
-    all(mapping_state.get(fid, {}).get(c) for c in spec["required_columns"])
+    all(mapping_state.get(fid, {}).get(c) for c in required_columns_for(fid, CFG))
     for fid, spec in REQUIRED_COLUMNS.items() if fid in NEEDED
 )
 missing_ids = [fid for fid in NEEDED if fid not in uploaded_ids]
