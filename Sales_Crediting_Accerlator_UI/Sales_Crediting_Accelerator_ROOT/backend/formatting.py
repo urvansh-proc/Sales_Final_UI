@@ -65,6 +65,7 @@ ROW_DETAIL_ORDER = [
     ("openspecapprovflag", "openspecapprovedflag"),
     ("closedspecapprovflag", "closedspecapprovedflag"),
     ("customerflag",),
+    ("icdflag",),
     ("terrflag",),
     ("trx",),
     ("eligibilitystatus", "eligibility"),
