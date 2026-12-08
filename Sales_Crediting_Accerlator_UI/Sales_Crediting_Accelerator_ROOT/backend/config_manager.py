@@ -4,6 +4,7 @@ import streamlit as st
 
 from backend.databricks_client import upload_json
 from backend.data_profile import period_options
+from config.required_columns import REQUIRED_COLUMNS
 from config.required_files import REQUIRED_FILES
 from config.settings import CONFIG_PATH
 
@@ -24,7 +25,63 @@ CHECK_FILES = {
     "speciality_check": "app_speciality",
     "customer_list": "exclusion_list",
     "distribution": "distribution",
+    "icd_check": "icd_approved",
 }
+
+# The four eligibility filters. `id` is the key saved in filter_levels (and read by the Databricks notebook),
+# `check` is the on/off key in the saved rules.
+FILTERS = [
+    {"id": "distribution",  "check": "distribution",     "label": "Distribution List (CoT)"},
+    {"id": "speciality",    "check": "speciality_check", "label": "Specialty"},
+    {"id": "customer_list", "check": "customer_list",    "label": "Customer List"},
+    {"id": "icd",           "check": "icd_check",        "label": "ICD"},
+]
+FILTER_LEVELS = [1, 2, 3]
+# Levels used until the user changes them. Same logic as before: Distribution AND (Specialty OR Customer List).
+DEFAULT_FILTER_LEVELS = {"distribution": 1, "speciality": 2, "customer_list": 2, "icd": 3}
+
+# PLPD columns that are only needed while a check is on: {file id: {check key: required column}}
+CONDITIONAL_COLUMNS = {"plpd": {"icd_check": ["Primary ICD", "Secondary ICD"]}}
+
+
+def required_columns_for(file_id: str, cfg: dict | None = None) -> list:
+    """Columns that must be mapped for a file: its fixed ones plus those of the checks that are switched on."""
+    cfg = cfg if cfg is not None else get_config()
+    base = list(REQUIRED_COLUMNS.get(file_id, {}).get("required_columns", []))
+    extra = [col for check, cols in CONDITIONAL_COLUMNS.get(file_id, {}).items() if cfg.get(check) for col in cols]
+    return base + [c for c in extra if c not in base]
+
+
+def filter_levels_of(cfg: dict) -> dict:
+    """{filter id: level 1-3} with the defaults filling anything missing (older saved rules have none)."""
+    saved = cfg.get("filter_levels") or {}
+    levels = dict(DEFAULT_FILTER_LEVELS)
+    for fid in levels:
+        try:
+            if int(saved.get(fid)) in FILTER_LEVELS:
+                levels[fid] = int(saved[fid])
+        except (TypeError, ValueError):
+            pass
+    return levels
+
+
+def logic_groups(cfg: dict) -> list:
+    """[(level, [labels of the filters that are on in it])] for the levels that have at least one filter."""
+    levels = filter_levels_of(cfg)
+    groups = []
+    for lvl in FILTER_LEVELS:
+        labels = [f["label"] for f in FILTERS if cfg.get(f["check"]) and levels[f["id"]] == lvl]
+        if labels:
+            groups.append((lvl, labels))
+    return groups
+
+
+def logic_text(cfg: dict) -> str:
+    """The eligibility rule in words: OR inside a level, AND between levels."""
+    groups = logic_groups(cfg)
+    if not groups:
+        return "No eligibility filter is on: every sale is eligible."
+    return " AND ".join("(" + " OR ".join(labels) + ")" for _, labels in groups)
 
 
 def needed_file_ids(cfg: dict | None = None) -> list:
@@ -60,6 +117,8 @@ def default_config(files: dict | None = None, profile: dict | None = None) -> di
         "speciality_rule": "AND",    # kept for the Databricks notebook
         "customer_list": has(CHECK_FILES["customer_list"]),
         "distribution": has(CHECK_FILES["distribution"]),
+        "icd_check": has(CHECK_FILES["icd_check"]),
+        "filter_levels": dict(DEFAULT_FILTER_LEVELS),   # which level each filter sits in (OR inside a level, AND between levels)
         "open_split": 50,            # business parameter: the user's choice
         "closed_split": 50,
     }
@@ -69,6 +128,7 @@ def get_config(profile: dict | None = None) -> dict:
     """Saved rules (session / Volume) on top of the data-driven defaults."""
     cfg = default_config(profile=profile)
     cfg.update(st.session_state.get("config") or {})
+    cfg["filter_levels"] = filter_levels_of(cfg)
     return cfg
 
 
