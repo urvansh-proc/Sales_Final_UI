@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from backend.app_state import get_recent_runs
-from backend.config_manager import get_config, needed_file_ids
+from backend.config_manager import get_config, needed_file_ids, required_columns_for
 from backend.databricks_client import download_bytes
 from backend.data_profile import get_profile, territory_names
 from backend.freshness import output_freshness
@@ -41,7 +41,7 @@ def qc_checks(output) -> list:
     return run_checks(
         output, config, files, mapping,
         [f for f in REQUIRED_FILES if f["id"] in needed],
-        {k: v for k, v in REQUIRED_COLUMNS.items() if k in needed},
+        {k: {**v, "required_columns": required_columns_for(k, config)} for k, v in REQUIRED_COLUMNS.items() if k in needed},
         runs[0] if runs else None, profile=profile,
         freshness=output_freshness(output, files) if output else None,
     )
