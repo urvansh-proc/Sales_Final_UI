@@ -217,15 +217,14 @@ def _norm(text: str) -> str:
 def _upload_card(fid: str, title: str, note: str) -> None:
     """Show file details and sample template on the left, with its uploader alongside."""
     spec = FILES_BY_ID[fid]
-    left, right = st.columns([1, 1.75], gap="medium")
+    left, right = st.columns([0.9, 1.35], gap="medium")
     with left:
-        # The left column itself is styled as the single file-information card.
-        # Avoid a nested Streamlit bordered container: it creates extra frames
-        # and can accidentally style unrelated bordered containers (including
-        # the sidebar) through Streamlit's shared DOM wrapper.
-        html(f'<div class="sc-upload-title">{escape(title)}</div>'
-             f'<div class="sc-upload-note">{escape(note)}</div>')
-        sample_input_button(fid)
+        # A single, compact bordered card keeps the file name, description and
+        # sample template together without adding nested frames.
+        with st.container(border=True):
+            html(f'<div class="sc-upload-title">{escape(title)}</div>'
+                 f'<div class="sc-upload-note">{escape(note)}</div>')
+            sample_input_button(fid)
     with right:
         # The upload control has no separate label column; this avoids narrow,
         # wrapped "Upload ..." labels and gives the drop zone the full column width.
