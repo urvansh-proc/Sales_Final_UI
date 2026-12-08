@@ -12,8 +12,8 @@ import streamlit as st
 
 from backend.app_state import start_new_run
 from backend.config_manager import (
-    CHECK_FILES, SPLIT_CREDIT_RULE, LEGACY_RULES, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS, default_config,
-    get_config, needed_file_ids, period_is_valid, save_config,
+    CHECK_FILES, FILTERS, FILTER_LEVELS, SPLIT_CREDIT_RULE, LEGACY_RULES, QUARTERS, RULE_LABELS, TERRITORY_RULE_LABELS,
+    default_config, get_config, logic_text, needed_file_ids, period_is_valid, save_config,
 )
 from backend.data_profile import (
     get_profile, period_options, profile_problems,
@@ -93,6 +93,9 @@ else:
 _ensure("cfg_spec", saved["speciality_check"])
 _ensure("cfg_cust", saved["customer_list"])
 _ensure("cfg_dist", saved["distribution"])
+_ensure("cfg_icd", saved["icd_check"])
+for _f in FILTERS:                       # the level (1-3) each filter sits in
+    _ensure(f"cfg_lvl_{_f['id']}", saved["filter_levels"][_f["id"]])
 _ensure("cfg_terr_rule", saved["territory_rule"])
 _ensure("cfg_spec_rule", saved["speciality_rule"])
 _ensure("cfg_open", int(saved["open_split"]))
@@ -207,9 +210,27 @@ with main:
                   "Restrict credits using the Exclusion List file.")
     dist = _check("Distribution List (CoT)", "cfg_dist", CHECK_FILES["distribution"],
                   "Exclude sales outside the Distribution file.")
+    icd = _check("ICD", "cfg_icd", CHECK_FILES["icd_check"],
+                 "Credit only sales whose ICD code is on the Approved ICD file.")
     spec_rule = st.selectbox("Time Period", LEGACY_RULES, key="cfg_spec_rule", on_change=_dirty,
                              format_func=lambda v: RULE_LABELS.get(v, v),
                              help="The time period used for the specialty check.")
+
+    # which level each filter sits in: OR inside a level, AND between levels
+    st.markdown("**Filter levels**")
+    st.caption("Put each filter in a level. A sale passes a level if it passes ANY filter in that level (OR). "
+               "It is eligible only if it passes EVERY level (AND). Filters that are off are ignored.")
+    on_by_id = {"distribution": dist, "speciality": spec, "customer_list": cust, "icd": icd}
+    level_cells = st.columns(len(FILTERS))
+    levels = {}
+    for cell, f in zip(level_cells, FILTERS):
+        levels[f["id"]] = cell.selectbox(
+            f["label"], FILTER_LEVELS, key=f"cfg_lvl_{f['id']}", on_change=_dirty,
+            format_func=lambda v: f"Level {v}", disabled=not on_by_id[f["id"]],
+        )
+    checks_now = {"distribution": bool(dist), "speciality_check": bool(spec), "customer_list": bool(cust),
+                  "icd_check": bool(icd), "filter_levels": {k: int(v) for k, v in levels.items()}}
+    st.info("Eligibility rule: " + logic_text(checks_now))
     html('<hr class="sc-divider">')
 
     # 03 conflicts from in-quarter territory changes
@@ -238,7 +259,8 @@ with main:
         "year": str(year).strip(), "quarter": quarter,
         "products": [], "territories": [], "filter_logic": "AND",   # no sales scope: everything is included
         "territory_rule": terr_rule, "speciality_check": bool(spec), "speciality_rule": spec_rule,
-        "customer_list": bool(cust), "distribution": bool(dist),
+        "customer_list": bool(cust), "distribution": bool(dist), "icd_check": bool(icd),
+        "filter_levels": {k: int(v) for k, v in levels.items()},
         "open_split": int(open_split), "closed_split": int(closed_split),
     }
     period_ok = period_is_valid(current, profile)
@@ -261,16 +283,18 @@ with main:
 
 with side:
     plpd = profile.get("plpd") or {}
-    needed_ids = needed_file_ids({"speciality_check": spec, "customer_list": cust, "distribution": dist})
+    needed_ids = needed_file_ids({"speciality_check": spec, "customer_list": cust, "distribution": dist, "icd_check": icd})
     uploaded_n = sum(1 for fid in needed_ids if files.get(fid, {}).get("path"))
     rows = [
         ("Period", f"{quarter} {escape(str(year)) or '—'}" if year else "Not set"),
         ("Specialty", "Enabled" if spec else "Off"),
         ("Customer List", "Enabled" if cust else "Off"),
         ("Distribution List (CoT)", "Enabled" if dist else "Off"),
+        ("ICD", "Enabled" if icd else "Off"),
         ("Territory rule", escape(TERRITORY_RULE_LABELS.get(terr_rule, terr_rule))),
     ]
     body = "".join(f'<div class="row"><span>{k}</span><span>{v}</span></div>' for k, v in rows)
+    body += f'<hr><div class="row"><span>Eligibility rule</span><span></span></div><div class="note">{escape(logic_text(current))}</div>'
     data_rows = f'<div class="row"><span>Files uploaded</span><span>{uploaded_n}/{len(needed_ids)}</span></div>'
     if plpd.get("date_min"):
         data_rows += f'<div class="row"><span>Data range</span><span>{plpd["date_min"]} to {plpd["date_max"]}</span></div>'
