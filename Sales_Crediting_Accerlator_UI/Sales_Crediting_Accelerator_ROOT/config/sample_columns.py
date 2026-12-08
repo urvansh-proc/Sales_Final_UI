@@ -28,6 +28,8 @@ SAMPLE_COLUMNS = {
         "Payment Type",
         "Distribution_Channel_Code_CoT",
         "Sub_Category_Code",
+        "Primary_ICD",
+        "Secondary_ICD",
         "LLD",
         "Year",
         "Quarter",
@@ -78,6 +80,9 @@ SAMPLE_COLUMNS = {
         "Speciality Name",
         "Specialty Description",
         "Specialty Label",
+    ],
+    "icd_approved": [
+        "Approved_ICD_Codes",
     ],
     "distribution": [
         "Inclusion/Exclusion",
