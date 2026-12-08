@@ -11,7 +11,7 @@ from backend.page_data import csv_bytes, history_frame, qc_checks, qc_frame, saf
 from backend.page_data import hcp_name_lookup, territory_name_lookup
 from backend.summaries import excluded_hcp_summary, hcp_summary, product_summary, quarter_bounds, territory_summary
 
-page_title("Downloads", "Export the detail, summaries, QC review and run history for your records.")
+page_title("Downloads", "Download the detailed output, summaries and review reports.")
 
 output = safe_output()
 df = output["df"] if output else None

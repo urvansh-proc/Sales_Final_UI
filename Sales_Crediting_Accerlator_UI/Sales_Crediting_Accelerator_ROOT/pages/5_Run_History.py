@@ -11,10 +11,10 @@ from backend.page_data import csv_bytes, history_frame
 from backend.pipeline_runner import job_configured
 from backend.run_archive import archive_missing, delete_saved_run, saved_runs
 
-page_title("Run history", "Review recent crediting runs of the Databricks job and open the output of earlier runs.")
+page_title("Run history", "See recent crediting runs and open the results from an earlier run.")
 
 if not job_configured():
-    st.error("JOB_ID is not configured, so run history can't be read.")
+    st.error("The Databricks job is not connected, so run history is unavailable.")
     st.stop()
 
 try:
@@ -48,7 +48,7 @@ if frame.empty:
 else:
     # Click a row to pick that run in "Saved output" below.
     event = st.dataframe(
-        frame, key="run_history_table", hide_index=True, use_container_width=True,
+        frame.style.set_properties(**{"text-align": "center"}), key="run_history_table", hide_index=True, use_container_width=True,
         on_select="rerun", selection_mode="single-row",
         column_config={"Databricks run": st.column_config.LinkColumn("Databricks run", display_text="Open")},
     )

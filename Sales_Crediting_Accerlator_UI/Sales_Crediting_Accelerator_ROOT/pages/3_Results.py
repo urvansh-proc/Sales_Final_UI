@@ -23,7 +23,7 @@ from backend.summaries import (
 from backend.table_filters import apply_filters, filter_columns
 from backend.territory_table import territory_table_html
 
-page_title("Results", "Review national sales crediting by product, territory and HCP before distribution.")
+page_title("Crediting results", "Review the results by product, territory and HCP before sharing them.")
 
 cleared = st.session_state.pop("_results_cleared", None)
 if cleared is not None:
@@ -35,7 +35,7 @@ if archive_warning:
 
 # ---- which output is shown: a saved run (chosen on Run history) or the latest run
 output, view_id, saved = load_output(
-    "Configure your rules, map the input files, then run the calculation to see national, territory and HCP summaries.")
+    "Set your business rules, upload the source files and run the calculation to see the product, territory and HCP summaries.")
 
 df = output["df"]
 mapping = st.session_state.get("column_mapping", {})
@@ -173,7 +173,7 @@ with tab_terr:
         grouped = territory_table_html(shown)
         if grouped:                          # product groups across the top, like the Excel report
             html(grouped)
-            st.caption("Shown in whole numbers. The download has the exact values.")
+            st.caption("Values are rounded for display. Download the file to see the full precision.")
         else:
             show_table(prettify(shown), key=f"{scope}_territory_table")
 
@@ -185,13 +185,13 @@ with tab_hcp:
         shown = apply_filters(table, [c for c in table.columns if c not in ("Total TRX", "Total NRX")], f"{scope}_hcp")
         show_table(prettify(shown), key=f"{scope}_hcp_table")
         if "HCP Name" not in table.columns:
-            st.caption("The job output and the uploaded PLPD file have no first name or last name column, so the HCP name is not shown.")
+            st.caption("Neither the job output nor the PLPD file includes an HCP first or last name, so names cannot be displayed here.")
 
 st.write("")
 n1, n2 = st.columns([1, 1])
-if n1.button("Back to Configure", use_container_width=True):
+if n1.button("Back to business rule Configuration", use_container_width=True):
     st.switch_page("app.py")
-if n2.button("Continue to customer level detail", type="primary", use_container_width=True):
+if n2.button("Continue to customer-level detail", type="primary", use_container_width=True):
     st.switch_page("pages/7_Customer_Level_Detail.py")
 
 footer()

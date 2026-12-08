@@ -5,7 +5,7 @@ The sidebar order is set in backend/ui.py, so this file's number does not decide
 
 from backend.ui import footer, page_title, setup_page
 
-setup_page("Customer level detail")
+setup_page("Customer-level detail")
 
 import streamlit as st
 
@@ -20,7 +20,7 @@ from backend.summaries import (
 from backend.table_filters import apply_filters
 from backend.tables import show_table
 
-page_title("Customer level detail", "Row-level crediting output and the HCPs whose sales were excluded.")
+page_title("Customer-level detail", "Review individual crediting records and HCPs with excluded sales.")
 
 output, view_id, saved = load_output(
     "Run the calculation first. The row-level detail and the excluded HCP summary appear here once a run has finished.")
@@ -48,26 +48,25 @@ with tab_rows:
     show_table(prettify(reorder_columns(shown)), key=f"{scope}_rows_table", default_size=100)
 
 with tab_excl:
-    st.caption("HCPs whose sales were excluded by the inclusion/exclusion parameters (Specialty, Distribution) "
-               "within the crediting quarter.")
+    st.caption("HCPs with sales excluded by the selected eligibility checks during this IC quarter.")
     table = excluded_hcp_summary(df, mapping, hcp_name_lookup(),
                                  quarter_bounds(rules_used.get("year"), rules_used.get("quarter")))
     if table is None:
         st.info("The excluded HCP summary needs an eligibility status column, plus an NPI, a product name and a TRX "
                 "column in the output, and one of them was not found.")
     elif table.empty:
-        st.success("No HCPs were excluded by the inclusion/exclusion parameters in this run.")
+        st.success("No HCPs were excluded by the selected eligibility checks in this run.")
     else:
         shown = apply_filters(table, [c for c in table.columns if c != "Excluded TRX"], f"{scope}_excluded")
         show_table(prettify(shown), key=f"{scope}_excluded_table")
         if "Exclusion Reason" not in table.columns:
-            st.caption("The output has no exclusion reason column, so the reason is not shown.")
+            st.caption("The output does not include an exclusion-reason column, so reasons cannot be displayed.")
 
 st.write("")
 n1, n2 = st.columns([1, 1])
 if n1.button("Back to results", use_container_width=True):
     st.switch_page("pages/3_Results.py")
-if n2.button("Continue to QC report", type="primary", use_container_width=True):
+if n2.button("Continue to QC review", type="primary", use_container_width=True):
     st.switch_page("pages/4_QC_Report.py")
 
 footer()
