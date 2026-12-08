@@ -16,14 +16,28 @@ the deploy fails with *"No command to run and no Python file found"*.
 ```
 app.yaml                 <- tells Databricks how to start the app (required)
 requirements.txt         <- extra Python packages (openpyxl for .xlsx uploads)
-app.py                   <- Configure page (entry point)
-pages/                   <- Data & mapping, Results, QC report, Run history, Downloads
+app.py                   <- Configure page (entry point): period, file upload and mapping, rules, levels, run
+pages/                   <- Results, Customer level detail, QC report, Run history, Downloads
 backend/                 <- Databricks client, upload logic, shared UI helpers
 config/settings.py       <- ALL paths and IDs (read from environment variables)
 config/required_*.py     <- required files and columns
 assets/theme.css         <- all styling
 .streamlit/config.toml   <- hides Streamlit's default page menu
 ```
+
+## Configure page
+
+Everything needed for a run is on one page, top to bottom: sales crediting period, the four input files
+(PLPD, ZTT, open and closed demographics) with their column mapping, the demographic time period, the
+territory conflict rule (and split), the four rule files (Specialty, Customer List, Distribution, ICD) with
+their mapping, then the eligibility levels and the Run button.
+
+Eligibility levels: each of Level 1, 2 and 3 takes one or more rules. Inside a level the rules are combined
+with OR, and the levels are combined with AND. A rule can sit in one level only, and its file and columns are
+required only while the rule is in a level. The saved `configuration.json` holds `levels`
+(for example `{"1": ["distribution"], "2": ["speciality", "customer_list"], "3": ["icd"]}`); the notebook
+reads it and builds the eligibility SQL from it, so the number of levels and the rules in them are not
+hardcoded. The older on/off keys and `filter_levels` are still written so an earlier notebook keeps working.
 
 ## How configuration works
 

@@ -37,7 +37,7 @@ env:
   - name: STREAMLIT_THEME_PRIMARY_COLOR
     value: "#0b4bc8"
   - name: STREAMLIT_THEME_BACKGROUND_COLOR
-    value: "#f3f7fd"
+    value: "#ffffff"
   - name: STREAMLIT_THEME_SECONDARY_BACKGROUND_COLOR
     value: "#e6effc"
   - name: STREAMLIT_THEME_TEXT_COLOR
