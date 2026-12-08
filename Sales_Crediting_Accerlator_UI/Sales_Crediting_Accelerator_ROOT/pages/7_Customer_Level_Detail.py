@@ -5,7 +5,7 @@ The sidebar order is set in backend/ui.py, so this file's number does not decide
 
 from backend.ui import footer, page_title, setup_page
 
-setup_page("Customer level detail", step=4)
+setup_page("Customer level detail")
 
 import streamlit as st
 
@@ -65,9 +65,9 @@ with tab_excl:
 
 st.write("")
 n1, n2 = st.columns([1, 1])
-if n1.button("← Back to results", use_container_width=True):
+if n1.button("Back to results", use_container_width=True):
     st.switch_page("pages/3_Results.py")
-if n2.button("Continue to QC report →", type="primary", use_container_width=True):
+if n2.button("Continue to QC report", type="primary", use_container_width=True):
     st.switch_page("pages/4_QC_Report.py")
 
 footer()

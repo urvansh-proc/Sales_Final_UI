@@ -2,7 +2,7 @@
 
 from backend.ui import empty_state, footer, format_time, html, page_title, setup_page
 
-setup_page("Results", step=3)
+setup_page("Results")
 
 from html import escape
 
@@ -189,9 +189,9 @@ with tab_hcp:
 
 st.write("")
 n1, n2 = st.columns([1, 1])
-if n1.button("← Back to data", use_container_width=True):
-    st.switch_page("pages/2_Data_and_Mapping.py")
-if n2.button("Continue to customer level detail →", type="primary", use_container_width=True):
+if n1.button("Back to Configure", use_container_width=True):
+    st.switch_page("app.py")
+if n2.button("Continue to customer level detail", type="primary", use_container_width=True):
     st.switch_page("pages/7_Customer_Level_Detail.py")
 
 footer()

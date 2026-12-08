@@ -60,7 +60,7 @@ for i, (title, desc, data, name) in enumerate(items):
 
 if output is None:
     st.info("Row-level detail and summaries are available after a crediting run.")
-    if st.button("Start a crediting cycle →", type="primary"):
+    if st.button("Start a crediting cycle", type="primary"):
         st.switch_page("app.py")
 
 footer()

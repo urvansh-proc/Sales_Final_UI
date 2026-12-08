@@ -43,7 +43,7 @@ a2.download_button("Export history", csv_bytes(frame), "run_history.csv", "text/
 if frame.empty:
     empty_state("", "No runs yet", "Completed runs appear here with their status and duration.")
     _, mid, _ = st.columns([2, 1.4, 2])
-    if mid.button("Start a crediting cycle →", type="primary", use_container_width=True):
+    if mid.button("Start a crediting cycle", type="primary", use_container_width=True):
         st.switch_page("app.py")
 else:
     # Click a row to pick that run in "Saved output" below.
