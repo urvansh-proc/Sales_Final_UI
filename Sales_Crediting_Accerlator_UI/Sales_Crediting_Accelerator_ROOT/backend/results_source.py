@@ -39,7 +39,7 @@ def load_output(empty_text: str):
 
     if runner.is_running(runner.get_run()):
         st.info("A crediting run is in progress.")
-        st.page_link("pages/2_Data_and_Mapping.py", label="Follow the run →")
+        st.page_link("app.py", label="Follow the run")
 
     try:
         output = load_latest_output()
@@ -50,8 +50,8 @@ def load_output(empty_text: str):
     if output is None:
         empty_state("", "No crediting run yet", empty_text)
         _, mid, _ = st.columns([2, 1.4, 2])
-        if mid.button("Go to data & mapping →", type="primary", use_container_width=True):
-            st.switch_page("pages/2_Data_and_Mapping.py")
+        if mid.button("Go to Configure", type="primary", use_container_width=True):
+            st.switch_page("app.py")
         footer()
         st.stop()
     return output, None, None

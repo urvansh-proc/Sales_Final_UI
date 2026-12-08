@@ -9,8 +9,6 @@ import streamlit as st
 from backend.app_state import initialize_state
 from config.settings import ASSETS_DIR, DISPLAY_TIMEZONE
 
-STEPS = ["Configure", "Data & mapping", "Results", "Customer level detail", "QC report"]
-
 LOGO_FILE = "procdna_logo.png"
 
 
@@ -56,7 +54,6 @@ def _sidebar() -> None:
         html('<div class="sc-brand"><div class="sc-brand-t">Sales Crediting</div><div class="sc-brand-s">Accelerator</div></div>')
         html('<div class="sc-side-label">CREDITING CYCLE</div>')
         st.page_link("app.py", label="Configure")
-        st.page_link("pages/2_Data_and_Mapping.py", label="Data & mapping")
         st.page_link("pages/3_Results.py", label="Results")
         st.page_link("pages/7_Customer_Level_Detail.py", label="Customer level detail")
         st.page_link("pages/4_QC_Report.py", label="QC report")
@@ -67,8 +64,8 @@ def _sidebar() -> None:
              'Run history is read from the Databricks job.</div>')
 
 
-def setup_page(title: str, step: int = 0) -> None:
-    """Call first on every page. step = 1..5 shows the stepper; 0 hides it."""
+def setup_page(title: str) -> None:
+    """Call first on every page."""
     st.set_page_config(page_title=f"{title} · Sales Crediting Accelerator", layout="wide")
     load_css("theme.css")
     initialize_state()
@@ -91,24 +88,14 @@ def setup_page(title: str, step: int = 0) -> None:
          f'<span class="sc-chip dot">{escape(period_label())}</span>'
          f'<span class="sc-chip">{uploaded}/{len(needed)} files</span></div></div><hr class="sc-hr">')
 
-    if step:
-        parts = []
-        for i, name in enumerate(STEPS, start=1):
-            state = "done" if i < step else "cur" if i == step else ""
-            dot = "✓" if i < step else f"{i:02d}"
-            parts.append(f'<div class="sc-step {state}"><span class="sc-dot">{dot}</span>{escape(name)}</div>')
-            if i < len(STEPS):
-                parts.append(f'<div class="sc-line {"done" if i < step else ""}"></div>')
-        html(f'<div class="sc-stepper">{"".join(parts)}</div>')
-
 
 def page_title(title: str, subtitle: str) -> None:
     html(f'<div class="sc-eyebrow">Sales Crediting Accelerator</div>'
          f'<div class="sc-title">{escape(title)}</div><div class="sc-sub">{escape(subtitle)}</div>')
 
 
-def section(num: str, title: str, subtitle: str = "") -> None:
-    html(f'<div class="sc-sec"><span class="n">{num}</span><span class="t">{escape(title)}</span></div>'
+def section(title: str, subtitle: str = "") -> None:
+    html(f'<div class="sc-sec"><span class="t">{escape(title)}</span></div>'
          + (f'<div class="sc-secsub">{escape(subtitle)}</div>' if subtitle else ""))
 
 

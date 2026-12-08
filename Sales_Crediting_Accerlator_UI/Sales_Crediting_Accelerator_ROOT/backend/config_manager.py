@@ -28,16 +28,17 @@ CHECK_FILES = {
     "icd_check": "icd_approved",
 }
 
-# The four eligibility filters. `id` is the key saved in filter_levels (and read by the Databricks notebook),
-# `check` is the on/off key in the saved rules.
+# The four eligibility rules. `id` is what is saved inside each level, `check` is the on/off key that is derived
+# from the levels (a rule is ON when it sits in a level), `file` is the input file the rule relies on.
 FILTERS = [
-    {"id": "distribution",  "check": "distribution",     "label": "Distribution List (CoT)"},
-    {"id": "speciality",    "check": "speciality_check", "label": "Specialty"},
-    {"id": "customer_list", "check": "customer_list",    "label": "Customer List"},
-    {"id": "icd",           "check": "icd_check",        "label": "ICD"},
+    {"id": "distribution",  "check": "distribution",     "label": "Distribution List (CoT)", "file": "distribution"},
+    {"id": "speciality",    "check": "speciality_check", "label": "Specialty",               "file": "app_speciality"},
+    {"id": "customer_list", "check": "customer_list",    "label": "Customer List",           "file": "exclusion_list"},
+    {"id": "icd",           "check": "icd_check",        "label": "ICD",                     "file": "icd_approved"},
 ]
+FILTER_LABELS = {f["id"]: f["label"] for f in FILTERS}
 FILTER_LEVELS = [1, 2, 3]
-# Levels used until the user changes them. Same logic as before: Distribution AND (Specialty OR Customer List).
+# Only used to fill `filter_levels` for an older version of the Databricks notebook (see with_derived).
 DEFAULT_FILTER_LEVELS = {"distribution": 1, "speciality": 2, "customer_list": 2, "icd": 3}
 
 # PLPD columns that are only needed while a check is on: {file id: {check key: required column}}
@@ -52,42 +53,67 @@ def required_columns_for(file_id: str, cfg: dict | None = None) -> list:
     return base + [c for c in extra if c not in base]
 
 
-def filter_levels_of(cfg: dict) -> dict:
-    """{filter id: level 1-3} with the defaults filling anything missing (older saved rules have none)."""
+def clean_levels(levels) -> dict:
+    """
+    {"1": [rule ids], "2": [...], "3": [...]}: only known rules, each rule in one level only
+    (the lowest level wins), and all three levels always present.
+    """
+    known = {f["id"] for f in FILTERS}
+    out, seen = {str(n): [] for n in FILTER_LEVELS}, set()
+    for n in FILTER_LEVELS:
+        for fid in (levels or {}).get(str(n), []) or []:
+            if fid in known and fid not in seen:
+                out[str(n)].append(fid)
+                seen.add(fid)
+    return out
+
+
+def _legacy_levels(cfg: dict) -> dict:
+    """Levels of a rules file saved before the level picker existed (on/off checks + one level per filter)."""
     saved = cfg.get("filter_levels") or {}
-    levels = dict(DEFAULT_FILTER_LEVELS)
-    for fid in levels:
-        try:
-            if int(saved.get(fid)) in FILTER_LEVELS:
-                levels[fid] = int(saved[fid])
-        except (TypeError, ValueError):
-            pass
-    return levels
+    out = {str(n): [] for n in FILTER_LEVELS}
+    for f in FILTERS:
+        if cfg.get(f["check"]):
+            try:
+                lvl = int(saved.get(f["id"], DEFAULT_FILTER_LEVELS[f["id"]]))
+            except (TypeError, ValueError):
+                lvl = DEFAULT_FILTER_LEVELS[f["id"]]
+            out[str(lvl if lvl in FILTER_LEVELS else DEFAULT_FILTER_LEVELS[f["id"]])].append(f["id"])
+    return out
+
+
+def with_derived(cfg: dict) -> dict:
+    """
+    Make the saved rules consistent with the levels: a rule is ON when it sits in a level.
+    `levels` is the source of truth for the Databricks notebook; the on/off keys and `filter_levels`
+    are written too, so an older notebook keeps working.
+    """
+    cfg["levels"] = clean_levels(cfg.get("levels"))
+    placed = {fid: int(n) for n, ids in cfg["levels"].items() for fid in ids}
+    for f in FILTERS:
+        cfg[f["check"]] = f["id"] in placed
+    cfg["filter_levels"] = {f["id"]: placed.get(f["id"], DEFAULT_FILTER_LEVELS[f["id"]]) for f in FILTERS}
+    return cfg
 
 
 def logic_groups(cfg: dict) -> list:
-    """[(level, [labels of the filters that are on in it])] for the levels that have at least one filter."""
-    levels = filter_levels_of(cfg)
-    groups = []
-    for lvl in FILTER_LEVELS:
-        labels = [f["label"] for f in FILTERS if cfg.get(f["check"]) and levels[f["id"]] == lvl]
-        if labels:
-            groups.append((lvl, labels))
-    return groups
+    """[(level, [labels of the rules in it])] for the levels that have at least one rule."""
+    levels = clean_levels(cfg.get("levels"))
+    return [(n, [FILTER_LABELS[fid] for fid in levels[str(n)]]) for n in FILTER_LEVELS if levels[str(n)]]
 
 
 def logic_text(cfg: dict) -> str:
     """The eligibility rule in words: OR inside a level, AND between levels."""
     groups = logic_groups(cfg)
     if not groups:
-        return "No eligibility filter is on: every sale is eligible."
+        return "No eligibility rule is selected: every sale is eligible."
     return " AND ".join("(" + " OR ".join(labels) + ")" for _, labels in groups)
 
 
 def needed_file_ids(cfg: dict | None = None) -> list:
     """
-    Ids of the files the run needs. Files tied to an eligibility check
-    (App Speciality, Customer List) are needed only while that check is on.
+    Ids of the files the run needs. A rule file (Specialty, Customer List, Distribution, ICD)
+    is needed only while its rule sits in one of the levels.
     """
     cfg = cfg if cfg is not None else get_config()
     return [f["id"] for f in REQUIRED_FILES if not f.get("enabled_by") or cfg.get(f["enabled_by"])]
@@ -103,33 +129,28 @@ def default_config(files: dict | None = None, profile: dict | None = None) -> di
         year = max(periods)
         quarter = max(periods[year])
 
-    def has(fid: str) -> bool:
-        return bool(files.get(fid, {}).get("path"))
-
-    return {
+    return with_derived({
         "year": year,
         "quarter": quarter,
         "products": [],
         "territories": [],
         "filter_logic": "AND",
         "territory_rule": "AND",     # kept for the Databricks notebook
-        "speciality_check": has(CHECK_FILES["speciality_check"]),
-        "speciality_rule": "AND",    # kept for the Databricks notebook
-        "customer_list": has(CHECK_FILES["customer_list"]),
-        "distribution": has(CHECK_FILES["distribution"]),
-        "icd_check": has(CHECK_FILES["icd_check"]),
-        "filter_levels": dict(DEFAULT_FILTER_LEVELS),   # which level each filter sits in (OR inside a level, AND between levels)
+        "speciality_rule": "AND",    # demographic time period used by the Specialty rule
+        "levels": {"1": [], "2": [], "3": []},   # rules in each level: OR inside a level, AND between levels
         "open_split": 50,            # business parameter: the user's choice
         "closed_split": 50,
-    }
+    })
 
 
 def get_config(profile: dict | None = None) -> dict:
     """Saved rules (session / Volume) on top of the data-driven defaults."""
     cfg = default_config(profile=profile)
-    cfg.update(st.session_state.get("config") or {})
-    cfg["filter_levels"] = filter_levels_of(cfg)
-    return cfg
+    saved = st.session_state.get("config") or {}
+    cfg.update(saved)
+    if "levels" not in saved:                 # rules saved by an older version
+        cfg["levels"] = _legacy_levels(cfg)
+    return with_derived(cfg)
 
 
 def has_saved_config() -> bool:
@@ -152,5 +173,6 @@ def period_is_valid(cfg: dict, profile: dict) -> bool:
 
 def save_config(cfg: dict) -> None:
     """Save to the Volume first; the session copy is updated only if that works."""
+    cfg = with_derived(dict(cfg))
     upload_json(CONFIG_PATH, cfg)
     st.session_state["config"] = cfg
