@@ -328,3 +328,119 @@ section[data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"]{
     padding:.7rem!important;
   }
 }
+
+
+/* ---------- Final compact upload layout ---------- */
+/* Keep the app readable on large monitors without stretching every section. */
+.block-container{
+  width:100%!important;
+  max-width:84rem!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  padding:1.25rem clamp(1rem,2vw,2rem) 2.5rem!important;
+}
+html{font-size:16px!important}
+.sc-title{font-size:1.9rem!important;line-height:1.22!important}
+.sc-sub,.sc-secsub{line-height:1.5!important}
+.sc-upload-divider{margin:.7rem 0 .85rem!important}
+
+/* The information card: exactly one restrained border around title,
+   description and Sample Input. Do not border the entire Streamlit column. */
+[data-testid="stColumn"]:has(.sc-upload-title){
+  border:0!important;background:transparent!important;
+  box-shadow:none!important;padding:0!important;min-width:0!important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title){
+  border:1px solid #d8e1ed!important;
+  border-radius:9px!important;
+  background:#fff!important;
+  box-shadow:0 1px 2px rgba(20,43,75,.04)!important;
+  padding:.75rem .85rem!important;
+  min-width:0!important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title) [data-testid="stVerticalBlock"]{
+  gap:.35rem!important;
+}
+.sc-upload-title{
+  font-size:.98rem!important;font-weight:650!important;
+  line-height:1.35!important;color:#18304f!important;
+  overflow-wrap:anywhere!important;word-break:normal!important;
+}
+.sc-upload-note{
+  font-size:.86rem!important;line-height:1.45!important;
+  color:#65748a!important;margin:.18rem 0 .35rem!important;
+  overflow-wrap:anywhere!important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title) [data-testid="stDownloadButton"]{
+  width:auto!important;margin:0!important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title) [data-testid="stDownloadButton"] button{
+  width:auto!important;min-height:2.1rem!important;
+  padding:.32rem .75rem!important;font-size:.84rem!important;
+  white-space:normal!important;
+}
+
+/* The right side is a single drop zone, not another card inside a card. */
+[data-testid="stFileUploader"]{
+  width:100%!important;min-width:0!important;
+  min-height:4.65rem!important;padding:0!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  display:flex!important;align-items:center!important;
+}
+[data-testid="stFileUploader"] section{
+  width:100%!important;min-width:0!important;
+  padding:0!important;background:transparent!important;border:0!important;
+  box-shadow:none!important;
+}
+div[data-testid="stFileUploaderDropzone"]{
+  width:100%!important;min-width:0!important;box-sizing:border-box!important;
+  min-height:4.35rem!important;padding:.55rem .8rem!important;
+  border:1px dashed #b9cce6!important;border-radius:9px!important;
+  background:#edf4fd!important;box-shadow:none!important;
+}
+div[data-testid="stFileUploaderDropzone"]>div{
+  min-width:0!important;display:flex!important;align-items:center!important;
+  gap:.6rem!important;flex-wrap:wrap!important;
+}
+div[data-testid="stFileUploaderDropzone"] button{
+  white-space:nowrap!important;flex:0 0 auto!important;
+  font-size:.84rem!important;
+}
+[data-testid="stFileUploader"] [data-testid="stWidgetLabel"]{display:none!important}
+
+/* Keep filenames and validation messages on their own lines without clipping. */
+.sc-status{
+  font-size:.82rem!important;line-height:1.5!important;
+  margin:.45rem 0 .7rem!important;overflow-wrap:anywhere!important;
+}
+[data-testid="stAlert"]{
+  font-size:.86rem!important;line-height:1.5!important;
+}
+[data-testid="stAlert"] p{
+  line-height:1.5!important;overflow-wrap:anywhere!important;
+}
+
+/* Prevent text and controls from colliding at tablet/mobile widths. */
+@media(max-width:1050px){
+  .block-container{max-width:100%!important;padding:1rem!important}
+  [data-testid="stHorizontalBlock"]:has(.sc-upload-title){
+    align-items:stretch!important;gap:.65rem!important;
+  }
+  [data-testid="stHorizontalBlock"]:has(.sc-upload-title)>[data-testid="column"]{
+    min-width:0!important;
+  }
+}
+@media(max-width:720px){
+  [data-testid="stHorizontalBlock"]:has(.sc-upload-title){
+    flex-direction:column!important;
+  }
+  [data-testid="stHorizontalBlock"]:has(.sc-upload-title)>[data-testid="column"]{
+    width:100%!important;flex:1 1 100%!important;
+  }
+  [data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title){
+    padding:.7rem .75rem!important;
+  }
+  .sc-upload-title{font-size:.95rem!important}
+  .sc-upload-note{font-size:.84rem!important}
+  div[data-testid="stFileUploaderDropzone"]{min-height:4rem!important}
+}
