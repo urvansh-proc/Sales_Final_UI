@@ -56,6 +56,13 @@ REQUIRED_COLUMNS = {
         ],
     },
 
+    "icd_approved": {
+        "display_name": "ICD Approved",
+        "required_columns": [
+            "Approved ICD Codes",
+        ],
+    },
+
     "distribution": {
         "display_name": "Distribution",
         "required_columns": [
