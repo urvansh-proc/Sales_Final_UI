@@ -53,15 +53,15 @@ def _sidebar() -> None:
             html(f'<div class="sc-logobox"><img src="{logo}" alt="ProcDNA"></div>')
         html('<div class="sc-brand"><div class="sc-brand-t">Sales Crediting</div><div class="sc-brand-s">Accelerator</div></div>')
         html('<div class="sc-side-label">CREDITING CYCLE</div>')
-        st.page_link("app.py", label="Configure")
+        st.page_link("app.py", label="Business rule Configuration")
         st.page_link("pages/3_Results.py", label="Results")
-        st.page_link("pages/7_Customer_Level_Detail.py", label="Customer level detail")
-        st.page_link("pages/4_QC_Report.py", label="QC report")
+        st.page_link("pages/7_Customer_Level_Detail.py", label="Customer-level detail")
+        st.page_link("pages/4_QC_Report.py", label="QC review")
         html('<hr class="sc-side-rule"><div class="sc-side-label">WORKSPACE</div>')
         st.page_link("pages/5_Run_History.py", label="Run history")
         st.page_link("pages/6_Downloads.py", label="Downloads")
         html('<div class="sc-side-foot"><b>Files are saved to your Unity Catalog Volume.</b> '
-             'Run history is read from the Databricks job.</div>')
+             'Run history comes from the Databricks job.</div>')
 
 
 def setup_page(title: str) -> None:
@@ -84,7 +84,7 @@ def setup_page(title: str) -> None:
     logo = logo_uri()
     top_logo = f'<div class="sc-toplogo"><img src="{logo}" alt="ProcDNA"></div>' if logo else ""
     html(f'<div class="sc-top"><div>{top_logo}<div class="sc-crumb">Sales Crediting Accelerator'
-         f'<b>{escape(title)}</b></div></div><div class="sc-chips">'
+         f'<b>{escape("Business rule Configuration" if title in {"Configure", "Business rule Configuration"} else title)}</b></div></div><div class="sc-chips">'
          f'<span class="sc-chip dot">{escape(period_label())}</span>'
          f'<span class="sc-chip">{uploaded}/{len(needed)} files</span></div></div><hr class="sc-hr">')
 

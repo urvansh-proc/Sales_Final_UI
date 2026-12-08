@@ -20,7 +20,7 @@ from backend.ui import format_time
 from config.settings import OUTPUT_PATH, RUNS_OUTPUT_PATH
 
 # Rows shown in the on-screen table. The download always has every row.
-PREVIEW_ROWS = 10_000
+PREVIEW_ROWS = 5_000
 
 _CACHE_KEY = "_pipeline_output_cache"
 _SAVED_CACHE_KEY = "_saved_output_cache"
@@ -138,7 +138,7 @@ def render_output(output: dict, key: str) -> None:
         )
         df = df.head(PREVIEW_ROWS)
 
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    st.dataframe(df.style.set_properties(**{"text-align": "center"}), use_container_width=True, hide_index=True)
 
     st.download_button(
         "Download output CSV",
