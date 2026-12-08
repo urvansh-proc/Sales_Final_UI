@@ -2,7 +2,7 @@
 
 from backend.ui import footer, html, page_title, section, setup_page
 
-setup_page("Configure")
+setup_page("Business rule Configuration")
 
 import calendar
 import re
@@ -15,7 +15,7 @@ from backend import pipeline_runner as runner
 from backend.app_state import clear_files, start_new_run
 from backend.config_manager import (
     FILTERS, FILTER_LABELS, FILTER_LEVELS, LEGACY_RULES, QUARTERS, RULE_LABELS, SPLIT_CREDIT_RULE,
-    TERRITORY_RULE_LABELS, clean_levels, default_config, get_config, logic_groups, logic_text, needed_file_ids,
+    TERRITORY_RULE_LABELS, clean_levels, default_config, get_config, logic_text, needed_file_ids,
     period_is_valid, required_columns_for, save_config, with_derived,
 )
 from backend.data_profile import get_profile, period_options, profile_problems
@@ -53,7 +53,7 @@ RULE_OF_FILE = {f["file"]: f["id"] for f in FILTERS}
 # ------------------------------------------------------------------ run in progress / finished
 run = runner.get_run()
 if runner.is_running(run):
-    section("Crediting run", "The Databricks job is running. This page updates automatically.")
+    section("Crediting run", "Your crediting run is in progress. This page will update when it finishes.")
     box = st.empty()
     runner.follow(run, box)
     box.empty()
@@ -77,7 +77,7 @@ if run and not run.get("handled"):
 # ------------------------------------------------------------------ title + start over
 left, right = st.columns([3, 2])
 with left:
-    page_title("Configure", "Set the period, add the input files, choose the eligibility rules and run the calculation.")
+    page_title("Business rule Configuration", "Set the IC quarter, add your source files and choose the rules for crediting.")
 with right:
     st.write("")
     b_files, b_new = st.columns(2)
@@ -92,7 +92,7 @@ if done:
                "rules, mapping and results are cleared.")
 
 if st.session_state.get("confirm_clear_files"):
-    st.warning("Delete all uploaded files and the column mapping from the Volume? Your rules and results are kept.")
+    st.warning("Remove all uploaded files and their column mappings? Your saved rules and results will stay as they are.")
     y, n, _ = st.columns([1.3, 1, 3])
     if y.button("Yes, delete files", type="primary", use_container_width=True):
         st.session_state.pop("confirm_clear_files", None)
@@ -215,47 +215,51 @@ def _norm(text: str) -> str:
 
 
 def _upload_card(fid: str, title: str, note: str) -> None:
-    """One upload box: title, sample input, file picker and the saved-file status."""
+    """Show file details and sample template on the left, with its uploader alongside."""
     spec = FILES_BY_ID[fid]
-    html(f'<div class="sc-card"><h4>{escape(title)}</h4><p>{escape(note)}</p></div>')
-    sample_input_button(fid)
-    picked = st.file_uploader(
-        f"Browse {title}", type=spec["extensions"],
-        key=f"{fid}_{versions.get(fid, 0)}", label_visibility="collapsed",
-    )
-    if picked is not None:
-        previous = files.get(fid)
-        if previous is None or previous.get("upload_id") != upload_id_of(picked):
-            try:
-                with st.spinner(f"Saving {picked.name} to the Volume..."):
-                    save_upload(fid, picked, files, mapping_state)
-            except UploadProblem as exc:
-                st.error(f"{exc}")
-            except Exception as exc:
-                files.pop(fid, None)
-                st.error(f"Could not save {picked.name}: {exc}")
+    left, right = st.columns([1.05, 1.65], gap="medium")
+    with left:
+        html(f'<div class="sc-upload-info"><div class="sc-upload-title">{escape(title)}</div>'
+             f'<div class="sc-upload-note">{escape(note)}</div></div>')
+        sample_input_button(fid)
+    with right:
+        picked = st.file_uploader(
+            f"Upload {title}", type=spec["extensions"],
+            key=f"{fid}_{versions.get(fid, 0)}",
+            help=f"Choose the {title} file (CSV or XLSX).",
+        )
+        if picked is not None:
+            previous = files.get(fid)
+            if previous is None or previous.get("upload_id") != upload_id_of(picked):
+                try:
+                    with st.spinner(f"Uploading {picked.name}..."):
+                        save_upload(fid, picked, files, mapping_state)
+                except UploadProblem as exc:
+                    st.error(str(exc))
+                except Exception as exc:
+                    files.pop(fid, None)
+                    st.error(f"Couldn't upload {picked.name}: {exc}")
 
     info = files.get(fid)
     if info and info.get("path"):
-        html(f'<div class="sc-status ok">Saved: <b>{escape(str(info["filename"]))}</b> · '
-             f'{int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
+        html(f'<div class="sc-status ok">Uploaded: <b>{escape(str(info["filename"]))}</b> '
+             f'· {int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
         expected = {_norm(c) for c in REQUIRED_COLUMNS.get(fid, {}).get("required_columns", [])}
         have = {_norm(c) for c in info.get("column_names") or []}
         if expected and not (expected & have):
-            st.warning(f"None of the expected {spec['display_name']} columns were found by name. "
-                       "Check that this is the right file.")
+            st.warning(f"We couldn't match the expected {spec['display_name']} columns by name. "
+                       "Please check the file and review the column mapping.")
         rule = RULE_OF_FILE.get(fid)
         if rule and fid not in NEEDED:
-            st.caption(f"Not used yet: {FILTER_LABELS[rule]} is not in any level.")
+            st.caption(f"This file won't be used until {FILTER_LABELS[rule]} is added to an eligibility level.")
     else:
-        html('<div class="sc-status">Waiting for file</div>')
+        st.caption("No file uploaded yet.")
 
 
 def _upload_grid(items) -> None:
-    for i in range(0, len(items), 2):
-        for col, item in zip(st.columns(2, gap="medium"), items[i:i + 2]):
-            with col:
-                _upload_card(*item)
+    for item in items:
+        _upload_card(*item)
+        html('<hr class="sc-upload-divider">')
 
 
 def _persist_mapping() -> None:
@@ -302,32 +306,29 @@ def _mapping_block(file_ids) -> None:
                 st.warning("The same source column is used for more than one field: " + ", ".join(sorted(reused)))
 
 
-main, side = st.columns([2.9, 1.25], gap="large")
-
-with main:
+with st.container():
     for note in profile_problems(profile):
         st.warning(note)
 
     # ---- sales crediting time period
-    section("Sales crediting time period", "Choose the quarter included in this run.")
+    section("IC quarter", "Choose the IC quarter to include in this crediting run.")
     c_quarter, c_year, c_start, c_end = st.columns(4)
     if periods:
-        year = c_year.selectbox("Year", sorted(periods), key="cfg_year_sel", on_change=_dirty)
-        quarter = c_quarter.selectbox("Quarter", periods[year], key="cfg_quarter_sel", on_change=_dirty)
+        year = c_year.selectbox("IC Year", sorted(periods), key="cfg_year_sel", on_change=_dirty)
+        quarter = c_quarter.selectbox("IC Quarter", periods[year], key="cfg_quarter_sel", on_change=_dirty)
         plpd = profile.get("plpd") or {}
-        st.caption(f"Periods come from the PLPD data ({plpd.get('date_min')} to {plpd.get('date_max')}).")
+        st.caption(f"Available IC quarters are based on the PLPD dates ({plpd.get('date_min')} to {plpd.get('date_max')}).")
     else:
         year = c_year.text_input("Year", key="cfg_year_txt", placeholder="e.g. 2026", on_change=_dirty).strip()
-        quarter = c_quarter.selectbox("Quarter", QUARTERS, key="cfg_quarter_txt", on_change=_dirty)
-        st.caption("Add the PLPD file below and map its Prescription Date to choose from the periods in your data.")
+        quarter = c_quarter.selectbox("IC Quarter", QUARTERS, key="cfg_quarter_txt", on_change=_dirty)
+        st.caption("Upload the PLPD file and map its Prescription Date to see the available IC quarters.")
     start_text, end_text = _quarter_dates(year, quarter)
     c_start.text_input("Start Date", value=start_text, disabled=True)
     c_end.text_input("End Date", value=end_text, disabled=True)
     html('<hr class="sc-divider">')
 
     # ---- input files + their mapping
-    section("Input files", "Add the PLPD, ZTT, open demographics and closed demographics files. "
-                           "Each file is saved to the Volume as soon as you select it.")
+    section("Core source files", "Upload the prescription, territory and HCP demographic files used for this run.")
     _upload_grid(CORE_FILES)
     _mapping_block([f[0] for f in CORE_FILES])
     _persist_mapping()
@@ -340,23 +341,22 @@ with main:
     html('<hr class="sc-divider">')
 
     # ---- time period for the demographic selection
-    section("Time period for demographic selection",
-            "Which demographic file the Specialty rule reads the HCP specialty from.")
+    section("Demographic selection",
+            "Choose which demographic records are used when checking HCP specialty.")
     spec_rule = st.selectbox("Time period", LEGACY_RULES, key="cfg_spec_rule", on_change=_dirty,
                              format_func=lambda v: RULE_LABELS.get(v, v))
-    st.caption("AND: approved in both the open and the closed demographics. OR: approved in either. "
-               "Frozen alignment: open demographics only. Latest alignment: closed demographics only.")
+    st.caption("AND requires approval in both files; OR requires approval in either file. Frozen alignment uses open demographics, while Latest alignment uses closed demographics.")
     html('<hr class="sc-divider">')
 
     # ---- crediting conflicts from in-quarter territory changes (+ split)
-    section("Handling crediting conflicts", "Due to in-quarter territory changes.")
-    terr_rule = st.selectbox("Time for which Territory to be considered", LEGACY_RULES,
+    section("Territory changes", "Choose how sales are handled when a territory changes during the IC quarter.")
+    terr_rule = st.selectbox("Territory crediting approach", LEGACY_RULES,
                              key="cfg_terr_rule", on_change=_dirty,
                              format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v))
     split_credit = terr_rule == SPLIT_CREDIT_RULE     # only splitting credit needs an open/closed proportion
     if split_credit:
         st.markdown("**Split proportion**")
-        st.caption("Define how eligible sales are apportioned between open and closed credit.")
+        st.caption("Set the share of eligible sales assigned to open and closed territories. The two percentages must add up to 100%.")
         c1, c2, c3 = st.columns(3)
         c1.text_input("Split Type", value="Custom", disabled=True)
         open_split = c2.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
@@ -371,17 +371,15 @@ with main:
     html('<hr class="sc-divider">')
 
     # ---- rule files + their mapping
-    section("Eligibility rule files", "Add the file for each rule you want to use. "
-                                      "A file is needed only for a rule that is placed in a level below.")
+    section("Eligibility files", "Upload the supporting files for the checks selected in the eligibility levels below.")
     _upload_grid(RULE_FILES)
     _mapping_block([f[0] for f in RULE_FILES])
     _persist_mapping()
     html('<hr class="sc-divider">')
 
     # ---- levels
-    section("Eligibility levels",
-            "Place each rule in a level. A sale passes a level if it passes any rule in that level (OR). "
-            "It is eligible only if it passes every level (AND). A rule can be in one level only.")
+    section("Eligibility rules",
+            "Group checks into levels. A sale must pass at least one check in each level; a check can appear in only one level.")
     for col, n in zip(st.columns(3, gap="medium"), FILTER_LEVELS):
         elsewhere = {r for m in FILTER_LEVELS if m != n for r in st.session_state[f"cfg_lvl_{m}"]}
         col.multiselect(
@@ -415,7 +413,7 @@ with main:
     html('<hr class="sc-divider">')
 
     # ---- run
-    section("Run crediting")
+    section("Review and run")
     NEEDED_NOW = needed_file_ids(current)
     uploaded_ids = [fid for fid in NEEDED_NOW if files.get(fid, {}).get("path")]
     missing_ids = [fid for fid in NEEDED_NOW if fid not in uploaded_ids]
@@ -427,15 +425,15 @@ with main:
     ready = not missing_ids and mapped_ok and period_ok and split_ok and runner.job_configured()
 
     if not runner.job_configured():
-        st.error("JOB_ID is not configured. In Databricks add the job as an App resource with key `job`, then redeploy.")
+        st.error("The Databricks job is not connected. Add the job as an App resource with the key `job`, then redeploy the app.")
     elif missing_ids:
-        st.info("Add the remaining files to continue: " + ", ".join(NAMES[i] for i in missing_ids) + ".")
+        st.info("Upload the remaining files to continue: " + ", ".join(NAMES[i] for i in missing_ids) + ".")
     elif not mapped_ok:
-        st.info("Map every required column to continue.")
+        st.info("Finish mapping the required columns before running the calculation.")
     elif not period_ok:
-        st.warning("Choose a period that is in the uploaded data.")
+        st.warning("Choose an IC quarter covered by the uploaded PLPD data.")
     elif not split_ok:
-        st.warning("The open and closed split must total 100%.")
+        st.warning("The open and closed credit percentages must add up to 100%.")
     else:
         st.success(f"Ready to run for {current['quarter']} {current['year']}.")
 
@@ -449,38 +447,8 @@ with main:
             clear_output()          # never show an earlier run's results next to a new run
             runner.start_run()
         except Exception as exc:
-            st.error(f"Could not start the job: {exc}")
+            st.error(f"The crediting run could not be started: {exc}")
         else:
             st.rerun()
-
-with side:
-    plpd = profile_after.get("plpd") or {}
-    rows = [
-        ("Period", f"{quarter} {escape(str(year))}" if year else "Not set"),
-        ("Demographic time period", escape(RULE_LABELS.get(spec_rule, spec_rule))),
-        ("Territory rule", escape(TERRITORY_RULE_LABELS.get(terr_rule, terr_rule))),
-    ]
-    body = "".join(f'<div class="row"><span>{k}</span><span>{v}</span></div>' for k, v in rows)
-    body += '<hr><div class="row"><span>Eligibility levels</span><span></span></div>'
-    groups = logic_groups(current)
-    if groups:
-        body += "".join(
-            f'<div class="row"><span>Level {n}</span><span>{escape(" or ".join(labels))}</span></div>'
-            for n, labels in groups)
-    body += f'<div class="note">{escape(logic_text(current))}</div>'
-    data_rows = f'<div class="row"><span>Files uploaded</span><span>{len(uploaded_ids)}/{len(NEEDED_NOW)}</span></div>'
-    if plpd.get("date_min"):
-        data_rows += f'<div class="row"><span>Data range</span><span>{plpd["date_min"]} to {plpd["date_max"]}</span></div>'
-    split_rows = (
-        '<hr><div class="row"><span>Credit split</span><span></span></div>'
-        f'<div class="row"><span><b>{open_split}%</b> open</span><span><b>{closed_split}%</b> closed</span></div>'
-    ) if split_credit else ""
-    html(
-        '<div class="sc-snap"><h5>Rule snapshot</h5>'
-        f'<div class="big">{quarter + " " + escape(str(year)) if year else "No period yet"}</div>{body}'
-        f'{split_rows}<hr>{data_rows}'
-        '<hr><div class="note">Verify plan-specific policy and source-field definitions with your '
-        'incentive governance team before operational use.</div></div>'
-    )
 
 footer()
