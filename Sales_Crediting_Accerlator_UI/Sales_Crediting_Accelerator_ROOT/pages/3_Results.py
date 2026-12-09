@@ -87,15 +87,29 @@ def _figures() -> dict:
                     ("Filtered NRX", "-" if nrx["filtered"] is None else f"{nrx['filtered']:,.0f}"),
                     ("Total Credits (NRX)", f"{nrx['credits']:,.0f}")]
 
+    # the same figures as plain numbers (total, filtered, credits) for the summary and the detail table
+    num = {}
+    if total_sales is not None:
+        if excl is None:
+            f_trx = None
+            c_trx = None if credited is None else float(credited.sum())
+        else:
+            f_trx = float(excl["Excluded TRX"].sum()) if len(excl) else 0.0
+            c_trx = float(total_sales - f_trx) if credited is None else float(credited.sum())
+        num["TRX"] = (float(total_sales), f_trx, c_trx)
+    if nrx is not None:
+        num["NRX"] = (float(nrx["total"]), None if nrx["filtered"] is None else float(nrx["filtered"]),
+                      float(nrx["credits"]))
+
     return {
         "products": int(df[found["product"]].nunique()) if found["product"] else None,
-        "trx": trx, "nrx": nrx_kpis, "by_product": product_kpis(df, mapping, quarter),
+        "trx": trx, "nrx": nrx_kpis, "num": num, "by_product": product_kpis(df, mapping, quarter),
     }
 
 
 figures = memo("results_figures", output, _figures, extra=(str(quarter),))
 
-# ---- KPIs
+# ---- period / products / last updated: one quiet line
 period = (saved.get("period") or "-") if view_id else period_label()
 info = [("Period", period)]
 if figures["products"] is not None:
@@ -104,30 +118,69 @@ if view_id:
     info.append(("Run finished", format_time(saved.get("end_ms")) if saved.get("end_ms") else output["updated"]))
 else:
     info.append(("Last updated", output["updated"]))
+html('<div class="sc-info">' + " &nbsp;·&nbsp; ".join(f"{escape(k)}: <b>{escape(str(v))}</b>" for k, v in info) + "</div>")
 
-for group in (info, figures["trx"], figures["nrx"]):
-    if group:
-        html('<div class="sc-kpis">' + "".join(
-            f'<div class="sc-kpi"><div class="l">{label}</div><div class="v">{value}</div></div>' for label, value in group
-        ) + '</div>')
-
-# ---- TRX and NRX figures of each product
 by_product = figures["by_product"]
-if by_product is not None:
-    def _num(value):
-        return "-" if pd.isna(value) else f"{value:,.0f}"
+MEASURES = (("TRX", "TRx"), ("NRX", "NRx"))
+SEG_COLORS = ["#0b1b3f", "#5bc0eb", "#2f6fd6", "#9fb8e8", "#7a8aa8", "#c9d6ee"]
 
-    def _cards(row, label):
-        names = metric_names(label)
-        if names[0] not in row.index:
-            return ""
-        return ('<div class="sc-kpis">' + "".join(
-            f'<div class="sc-kpi"><div class="l">{n}</div><div class="v">{_num(row[n])}</div></div>' for n in names
-        ) + '</div>')
 
-    for _, row in by_product.iterrows():
-        html(f'<div class="sc-sec"><span class="t">{escape(str(row["Product Name"]))}</span></div>'
-             + _cards(row, "TRX") + _cards(row, "NRX"))
+def _n(value) -> str:
+    return "-" if value is None or pd.isna(value) else f"{value:,.0f}"
+
+
+def _product_values(row, measure: str):
+    """(total, filtered, credits) of one product for TRX or NRX, or None when the output has no such figures."""
+    names = metric_names(measure)
+    if row is None or names[0] not in row.index:
+        return None
+    return tuple(row[n] for n in names)
+
+
+def _split_block(measure: str, label: str) -> str:
+    """Big credit total of one measure, a bar split by product and a legend with each product's share."""
+    totals = figures["num"].get(measure)
+    if totals is None or totals[2] is None:
+        return ""
+    parts = []
+    if by_product is not None:
+        for _, row in by_product.iterrows():
+            vals = _product_values(row, measure)
+            if vals is not None and not pd.isna(vals[2]) and vals[2] > 0:
+                parts.append((str(row["Product Name"]), float(vals[2])))
+    whole = sum(v for _, v in parts)
+    bar = legend = ""
+    if whole > 0:
+        bar = '<div class="sc-bar">' + "".join(
+            f'<span style="width:{v / whole * 100:.2f}%;background:{SEG_COLORS[i % len(SEG_COLORS)]}"></span>'
+            for i, (_, v) in enumerate(parts)) + "</div>"
+        legend = '<div class="sc-legend">' + "".join(
+            f'<div><i style="background:{SEG_COLORS[i % len(SEG_COLORS)]}"></i>{escape(n)}'
+            f'<b>{v:,.0f} · {v / whole * 100:.0f}%</b></div>' for i, (n, v) in enumerate(parts)) + "</div>"
+    return (f'<div><div class="m">{label} credits</div><div class="big">{_n(totals[2])}</div>{bar}{legend}</div>')
+
+
+blocks = "".join(_split_block(m, lab) for m, lab in MEASURES)
+if blocks:
+    html('<div class="sc-eyebrow">Total credits, all products</div><div class="sc-split">' + blocks + "</div>")
+
+
+def _detail_table() -> str:
+    groups = [("All products", {m: figures["num"].get(m) for m, _ in MEASURES})]
+    if by_product is not None:
+        for _, row in by_product.iterrows():
+            groups.append((str(row["Product Name"]), {m: _product_values(row, m) for m, _ in MEASURES}))
+    out = ['<table class="sc-dt"><thead><tr><th>Measure</th><th>Total</th><th>Filtered</th><th>Credits</th></tr></thead><tbody>']
+    for name, vals in groups:
+        out.append(f'<tr class="g"><td colspan="4">{escape(name)}</td></tr>')
+        for m, lab in MEASURES:
+            v = vals.get(m)
+            if v is not None:
+                out.append(f"<tr><td>{lab}</td><td>{_n(v[0])}</td><td>{_n(v[1])}</td><td>{_n(v[2])}</td></tr>")
+    return "".join(out) + "</tbody></table>"
+
+
+html('<div class="sc-eyebrow">Detail by product</div>' + _detail_table())
 
 # ---- actions
 if view_id:
