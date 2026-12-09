@@ -218,3 +218,13 @@ span[data-baseweb="tag"] span{max-width:none!important}
 .sc-warnbox li{margin:.2rem 0;font-size:.93rem;line-height:1.45}
 
 .block-container{padding-bottom:4rem!important}
+
+
+/* ---------- softer text: less heavy and less dark ---------- */
+:root{--sc-text-soft:#2d4170; --sc-head-soft:#1e47b0}
+.sc-sec .t{font-weight:600!important;color:var(--sc-head-soft)!important}
+.sc-ft{font-weight:600!important;color:var(--sc-text-soft)!important}
+.sc-samp{font-weight:500!important}
+label, [data-testid="stWidgetLabel"] p, .sc-lbl{font-weight:500!important;color:var(--sc-text-soft)!important}
+[data-testid="stRadio"] label p{color:var(--sc-text-soft)!important;font-weight:400!important}
+[data-baseweb="select"] > div{color:var(--sc-text-soft)}
