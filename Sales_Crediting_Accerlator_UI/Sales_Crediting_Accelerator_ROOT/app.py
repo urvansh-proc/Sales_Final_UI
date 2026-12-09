@@ -377,8 +377,6 @@ c_quarter, c_year, c_start, c_end = st.columns(4)
 if periods:
     year = c_year.selectbox("Year", sorted(periods), key="cfg_year_sel", on_change=_dirty)
     quarter = c_quarter.selectbox("Quarter", periods[year], key="cfg_quarter_sel", on_change=_dirty)
-    plpd = profile.get("plpd") or {}
-    st.caption(f"Quarters are read from your PLPD data ({plpd.get('date_min')} to {plpd.get('date_max')}).")
 else:
     year = c_year.text_input("Year", key="cfg_year_txt", placeholder="e.g. 2026", on_change=_dirty).strip()
     quarter = c_quarter.selectbox("Quarter", QUARTERS, key="cfg_quarter_txt", on_change=_dirty)
