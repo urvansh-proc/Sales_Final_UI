@@ -284,23 +284,17 @@ def _mapping_dialog(fid: str) -> None:
 
 
 def _upload_row(fid: str, title: str, note: str) -> None:
-    """One file per row: the white box (name, description, sample input) on the left; picker and Map columns on the right."""
+    """One bordered box per file. Everything sits in one column: name, description, sample input, picker, Map columns."""
     spec = FILES_BY_ID[fid]
-    box, picker = st.columns([1, 1.75], gap="medium", vertical_alignment="center")
 
-    with box:
-        with st.container(border=True):
-            html(f'<span class="sc-filebox"></span><div class="sc-ft">{escape(title)}</div>'
-                 f'<div class="sc-fd">{escape(note)}</div>')
-            sample_input_button(fid)
+    with st.container(border=True):
+        html(f'<div class="sc-ft">{escape(title)}</div><div class="sc-fd">{escape(note)}</div>')
+        sample_input_button(fid)
 
-    with picker:
-        drop, side = st.columns([3.2, 1], gap="small", vertical_alignment="center")
-        with drop:
-            picked = st.file_uploader(
-                f"Browse {title}", type=spec["extensions"],
-                key=f"{fid}_{versions.get(fid, 0)}", label_visibility="collapsed",
-            )
+        picked = st.file_uploader(
+            f"Browse {title}", type=spec["extensions"],
+            key=f"{fid}_{versions.get(fid, 0)}", label_visibility="collapsed",
+        )
         if picked is not None:
             previous = files.get(fid)
             if previous is None or previous.get("upload_id") != upload_id_of(picked):
@@ -318,26 +312,28 @@ def _upload_row(fid: str, title: str, note: str) -> None:
         if has_file:
             _auto_map(fid)
 
-        with side:
-            if st.button("Map columns", key=f"map_open_{fid}", disabled=not has_file, use_container_width=True):
-                for key in [k for k in st.session_state if k.startswith(f"map_{fid}_")]:
-                    del st.session_state[key]          # start from what is saved, not from an older popup
-                _mapping_dialog(fid)
-            if has_file:
-                done, total = _mapped_count(fid)
-                css = "ok" if done == total else "warn"
-                html(f'<div class="sc-map {css}">{done} of {total} mapped</div>')
+        if st.button("Map columns", key=f"map_open_{fid}", disabled=not has_file, use_container_width=True):
+            for key in [k for k in st.session_state if k.startswith(f"map_{fid}_")]:
+                del st.session_state[key]          # start from what is saved, not from an older popup
+            _mapping_dialog(fid)
 
         if has_file:
-            html(f'<div class="sc-status ok">Uploaded: <b>{escape(str(info["filename"]))}</b> · '
-                 f'{int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
+            done, total = _mapped_count(fid)
+            css = "ok" if done == total else "warn"
+            html(f'<div class="sc-map {css}">{done} of {total} columns mapped</div>')
+            html(f'<div class="sc-status">{int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
         else:
-            html('<div class="sc-status">No file yet</div>')
+            html('<div class="sc-status">No file uploaded</div>')
 
 
 def _upload_rows(items) -> None:
-    for item in items:
-        _upload_row(*item)
+    """Two boxes per row; each box is a single column."""
+    items = list(items)
+    for i in range(0, len(items), 2):
+        cols = st.columns(2, gap="medium")
+        for col, item in zip(cols, items[i:i + 2]):
+            with col:
+                _upload_row(*item)
 
 
 def _persist_mapping() -> None:
