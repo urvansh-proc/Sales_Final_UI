@@ -221,10 +221,17 @@ span[data-baseweb="tag"] span{max-width:none!important}
 
 
 /* ---------- softer text: less heavy and less dark ---------- */
-:root{--sc-text-soft:#2d4170; --sc-head-soft:#1e47b0}
-.sc-sec .t{font-weight:600!important;color:var(--sc-head-soft)!important}
+:root{--sc-text-soft:#2d4170; --sc-black:#111827}
+.sc-sec .t{font-weight:600!important;color:var(--sc-black)!important}
 .sc-ft{font-weight:600!important;color:var(--sc-text-soft)!important}
 .sc-samp{font-weight:500!important}
 label, [data-testid="stWidgetLabel"] p, .sc-lbl{font-weight:500!important;color:var(--sc-text-soft)!important}
 [data-testid="stRadio"] label p{color:var(--sc-text-soft)!important;font-weight:400!important}
 [data-baseweb="select"] > div{color:var(--sc-text-soft)}
+
+/* Map columns button and the ? help icon: black text instead of blue */
+.element-container:has(.sc-map-mark) + .element-container button,
+[data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button{color:var(--sc-black)!important}
+.element-container:has(.sc-map-mark) + .element-container button:hover,
+[data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button:hover{color:var(--sc-black)!important;border-color:var(--sc-black)!important}
+.sc-q{color:var(--sc-black)!important;border-color:var(--sc-black)!important}
