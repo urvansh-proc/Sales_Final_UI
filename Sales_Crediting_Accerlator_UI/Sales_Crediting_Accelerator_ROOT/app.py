@@ -1,6 +1,6 @@
 """Business rule Configuration: IC quarter, input files and column mapping, territory handling, eligibility rules and levels, run."""
 
-from backend.ui import footer, html, label_with_help, section, setup_page
+from backend.ui import footer, html, label_with_help, section, setup_page, title_with_help
 
 setup_page("Business rule Configuration")
 
@@ -372,7 +372,7 @@ for note in profile_problems(profile):
     st.warning(note)
 
 # ---- sales crediting time period
-section("Sales crediting time period", "Choose the IC quarter included in this run.")
+section("Time Period")
 c_quarter, c_year, c_start, c_end = st.columns(4)
 if periods:
     year = c_year.selectbox("Year", sorted(periods), key="cfg_year_sel", on_change=_dirty)
@@ -407,16 +407,14 @@ if (period_options(profile_after), profile_problems(profile_after)) != (periods,
 col_time, col_credit = _two_cols()
 
 with col_time:
-    html('<div class="sc-sec"><span class="t">Time period for Selection</span></div>'
-         '<div class="sc-secsub sc-fixh">Decides which period demographics are used for HCP\'s details like specialty / ZIP.</div>')
-    label_with_help("Time period", TIME_PERIOD_HELP)
+    title_with_help("Time period for Selection", TIME_PERIOD_HELP)
+    html('<div class="sc-fd">Decides which period demographics are used for HCP\'s details like specialty / ZIP.</div>')
     spec_rule = st.selectbox("Time period", LEGACY_RULES, key="cfg_spec_rule", on_change=_dirty,
                              format_func=lambda v: RULE_LABELS.get(v, v), label_visibility="collapsed")
 
 with col_credit:
-    html('<div class="sc-sec"><span class="t">Handling Crediting Conflicts</span></div>'
-         '<div class="sc-secsub sc-fixh">Decides the credit distribution among territories for the transferred HCP\'s.</div>')
-    label_with_help("Crediting Rule", CREDITING_RULE_HELP)
+    title_with_help("Handling Crediting Conflicts", CREDITING_RULE_HELP)
+    html('<div class="sc-fd">Decides the credit distribution among territories for the transferred HCP\'s.</div>')
     terr_rule = st.selectbox("Crediting Rule", LEGACY_RULES, key="cfg_terr_rule", on_change=_dirty,
                              format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v), label_visibility="collapsed")
     split_credit = terr_rule == SPLIT_CREDIT_RULE     # only splitting credit needs an open/closed proportion
