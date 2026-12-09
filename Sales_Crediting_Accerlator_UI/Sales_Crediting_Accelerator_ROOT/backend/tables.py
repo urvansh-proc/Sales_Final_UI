@@ -78,7 +78,7 @@ def show_table(df: pd.DataFrame, key: str, links: dict | None = None, default_si
     from backend.ui import html
 
     if df is None or df.empty:
-        st.caption("No rows to show.")
+        st.caption("Nothing to show here.")
         return
     n = len(df)
     paged = n > PAGE_SIZES[0]
@@ -103,4 +103,4 @@ def show_table(df: pd.DataFrame, key: str, links: dict | None = None, default_si
     first = (page - 1) * size
     html(table_html(df.iloc[first:first + size], links))
     if paged:
-        st.caption(f"Rows {first + 1:,}-{min(first + size, n):,} of {n:,} · page {page} of {pages}")
+        st.caption(f"Showing rows {first + 1:,} to {min(first + size, n):,} of {n:,} (page {page} of {pages})")

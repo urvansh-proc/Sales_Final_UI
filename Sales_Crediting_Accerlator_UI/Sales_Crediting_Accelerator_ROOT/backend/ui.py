@@ -33,10 +33,17 @@ def format_time(epoch_ms, fmt: str = "%d %b %Y, %H:%M") -> str:
         return moment.strftime(fmt) + " UTC"
 
 
+@st.cache_data(show_spinner=False)
+def _css_text(path: str, modified: float) -> str:
+    """The stylesheet text; read again only when the file changes."""
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
 def load_css(filename: str, warn_if_missing: bool = False) -> None:
     css_path = ASSETS_DIR / filename
     if css_path.exists():
-        st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+        st.markdown(f"<style>{_css_text(str(css_path), css_path.stat().st_mtime)}</style>", unsafe_allow_html=True)
     elif warn_if_missing:
         st.warning(f"{filename} not found.")
 
@@ -55,12 +62,12 @@ def _sidebar() -> None:
         html('<div class="sc-side-label">CREDITING CYCLE</div>')
         st.page_link("app.py", label="Business rule Configuration")
         st.page_link("pages/3_Results.py", label="Results")
-        st.page_link("pages/7_Customer_Level_Detail.py", label="Customer-level detail")
-        st.page_link("pages/4_QC_Report.py", label="QC review")
+        st.page_link("pages/7_Customer_Level_Detail.py", label="Customer level detail")
+        st.page_link("pages/4_QC_Report.py", label="QC report")
         html('<hr class="sc-side-rule"><div class="sc-side-label">WORKSPACE</div>')
         st.page_link("pages/5_Run_History.py", label="Run history")
         st.page_link("pages/6_Downloads.py", label="Downloads")
-        html('<div class="sc-side-foot"><b>Files are saved to your Unity Catalog Volume.</b> '
+        html('<div class="sc-side-foot"><b>Your uploads live in the Unity Catalog Volume.</b> '
              'Run history comes from the Databricks job.</div>')
 
 
@@ -73,8 +80,8 @@ def setup_page(title: str) -> None:
 
     from config.settings import volume_configured
     if not volume_configured():
-        st.error("VOLUME_ROOT is not configured. In Databricks add the Unity Catalog volume as an App resource "
-                 "with key `volume`, then redeploy.")
+        st.error("The Unity Catalog volume isn't linked yet. Add it as an app resource with the key `volume`, "
+                 "then redeploy.")
         st.stop()
 
     from backend.config_manager import get_config, needed_file_ids, period_label
@@ -84,7 +91,7 @@ def setup_page(title: str) -> None:
     logo = logo_uri()
     top_logo = f'<div class="sc-toplogo"><img src="{logo}" alt="ProcDNA"></div>' if logo else ""
     html(f'<div class="sc-top"><div>{top_logo}<div class="sc-crumb">Sales Crediting Accelerator'
-         f'<b>{escape("Business rule Configuration" if title in {"Configure", "Business rule Configuration"} else title)}</b></div></div><div class="sc-chips">'
+         f'<b>{escape(title)}</b></div></div><div class="sc-chips">'
          f'<span class="sc-chip dot">{escape(period_label())}</span>'
          f'<span class="sc-chip">{uploaded}/{len(needed)} files</span></div></div><hr class="sc-hr">')
 
@@ -107,5 +114,5 @@ def empty_state(icon: str, title: str, text: str) -> None:
 
 def footer() -> None:
     from backend.config_manager import period_label
-    html(f'<div class="sc-foot"><span>Sales Crediting Accelerator · Working session: {escape(period_label())}</span>'
-         '<span>Source files are stored in your Unity Catalog Volume</span></div>')
+    html(f'<div class="sc-foot"><span>Sales Crediting Accelerator · {escape(period_label())}</span>'
+         '<span>Source files are kept in your Unity Catalog Volume</span></div>')

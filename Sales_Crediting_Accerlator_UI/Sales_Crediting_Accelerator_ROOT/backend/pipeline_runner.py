@@ -68,16 +68,16 @@ def follow(info: dict, box) -> None:
         try:
             _refresh(info)
         except Exception as exc:
-            box.error(f"Could not check the job status: {exc}")
+            box.error(f"Couldn't check the job status: {exc}")
             st.stop()
         if not is_running(info):
             return
         if info["state"] in WAITING_STATES:
-            label, pct = "Waiting for compute…", 10
+            label, pct = "Waiting for compute to start", 10
         elif info["state"] == "TERMINATING":
-            label, pct = "Finalizing output…", 90
+            label, pct = "Wrapping up the output", 90
         else:
-            label, pct = "Crediting calculation running…", 60
+            label, pct = "Calculating credits", 60
         with box.container():
             st.info(f"{label}  \nRun ID {info['run_id']} · elapsed {elapsed(info)}")
             st.progress(pct)

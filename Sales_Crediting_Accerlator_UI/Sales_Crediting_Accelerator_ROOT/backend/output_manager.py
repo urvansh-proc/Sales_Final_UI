@@ -10,6 +10,7 @@ The output of each successful run is also copied to output/runs/<run id>/
 """
 
 import io
+import time
 
 import pandas as pd
 import streamlit as st
@@ -20,7 +21,10 @@ from backend.ui import format_time
 from config.settings import OUTPUT_PATH, RUNS_OUTPUT_PATH
 
 # Rows shown in the on-screen table. The download always has every row.
-PREVIEW_ROWS = 5_000
+PREVIEW_ROWS = 10_000
+
+# The Volume folder is checked again at most this often; in between the loaded output is reused.
+CHECK_EVERY_S = 20
 
 _CACHE_KEY = "_pipeline_output_cache"
 _SAVED_CACHE_KEY = "_saved_output_cache"
@@ -49,8 +53,20 @@ def pick_output_files(files: list) -> list:
     return [newest]
 
 
+def refresh_output() -> None:
+    """Make the next load look at the Volume again (used by the Refresh button)."""
+    for key in (_CACHE_KEY, _SAVED_CACHE_KEY):
+        cached = st.session_state.get(key)
+        if cached:
+            cached["checked"] = 0
+
+
 def _load_folder(folder: str, cache_key: str):
     """Load the output stored in `folder`, or None if there is none."""
+    recent = st.session_state.get(cache_key)
+    if recent and recent.get("folder") == folder and time.time() - recent.get("checked", 0) < CHECK_EVERY_S:
+        return recent["output"]
+
     try:
         files = _csv_files(folder)
     except NotFound:
@@ -67,6 +83,7 @@ def _load_folder(folder: str, cache_key: str):
     fingerprint = tuple((f.path, f.last_modified, f.file_size) for f in chosen)
     cached = st.session_state.get(cache_key)
     if cached and cached["fingerprint"] == fingerprint:
+        cached["folder"], cached["checked"] = folder, time.time()
         return cached["output"]
 
     raw_parts = [download_bytes(f.path) for f in chosen]
@@ -85,7 +102,7 @@ def _load_folder(folder: str, cache_key: str):
         "updated_ms": newest.last_modified,
         "source": folder if len(chosen) > 1 else newest.path,
     }
-    st.session_state[cache_key] = {"fingerprint": fingerprint, "output": output}
+    st.session_state[cache_key] = {"fingerprint": fingerprint, "output": output, "folder": folder, "checked": time.time()}
     return output
 
 
@@ -138,7 +155,7 @@ def render_output(output: dict, key: str) -> None:
         )
         df = df.head(PREVIEW_ROWS)
 
-    st.dataframe(df.style.set_properties(**{"text-align": "center"}), use_container_width=True, hide_index=True)
+    st.dataframe(df, use_container_width=True, hide_index=True)
 
     st.download_button(
         "Download output CSV",

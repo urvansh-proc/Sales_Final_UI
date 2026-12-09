@@ -538,9 +538,9 @@ def run_checks(output, config, files, mapping, required_files, required_columns,
 
     # Run status
     if last_run is None:
-        add("info", "Latest job run", "No run information available.")
+        add("info", "Latest job run", "No run information yet.")
     elif last_run["running"]:
-        add("review", "Latest job run", "A run is still in progress.")
+        add("review", "Latest job run", "A run is still going.")
     elif "Success" in last_run["status"] or "succe" in last_run["status"].lower():
         add("pass", "Latest job run", f"Run {last_run['run_id']} finished successfully.")
     else:
@@ -558,7 +558,7 @@ def run_checks(output, config, files, mapping, required_files, required_columns,
         if gaps:
             unmapped.append(f"{spec['display_name']} ({len(gaps)})")
     add("pass" if not unmapped else "fail", "Column mapping",
-        "Every required column is mapped." if not unmapped else "Unmapped columns in: " + ", ".join(unmapped))
+        "Every required column is mapped." if not unmapped else "Still unmapped in: " + ", ".join(unmapped))
 
     if config.get("territory_rule") == "AND":     # the split is only chosen for split crediting
         total = int(config["open_split"]) + int(config["closed_split"])
@@ -576,11 +576,11 @@ def run_checks(output, config, files, mapping, required_files, required_columns,
             f"PLPD contains data for {label}." if label in plpd_periods
             else f"PLPD has no data for {label}. It covers: {plpd_periods[0]} to {plpd_periods[-1]}.")
     else:
-        add("info", "Period in data", "Period coverage could not be checked (PLPD dates not available).")
+        add("info", "Period in data", "Couldn't check period coverage because the PLPD dates aren't available.")
 
     # Output
     if output is None:
-        add("fail", "Output available", "No output found in output/latest/.")
+        add("fail", "Output available", "No output found in output/latest/ yet.")
         return checks
 
     df = output["df"]

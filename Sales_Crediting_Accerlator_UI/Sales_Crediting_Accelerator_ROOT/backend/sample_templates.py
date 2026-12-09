@@ -48,5 +48,5 @@ def sample_input_button(file_id: str) -> None:
         file_name=f"{name.replace(' ', '_')}_sample_input.xlsx",
         mime=XLSX_MIME,
         key=f"sample_{file_id}",
-        help=f"Download an Excel file with the column names of the {name} file.",
+        help=f"A blank Excel file with the column headers expected in the {name} file.",
     )

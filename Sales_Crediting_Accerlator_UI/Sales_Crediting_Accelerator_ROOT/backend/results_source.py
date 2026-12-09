@@ -25,32 +25,32 @@ def load_output(empty_text: str):
         try:
             output = load_saved_output(view_id)
         except Exception as exc:
-            st.error(f"Could not load the saved output: {exc}")
+            st.error(f"Couldn't load the saved output: {exc}")
             st.stop()
         if output is None:
-            st.error(f"The saved output of run {view_id} could not be found in the Volume.")
+            st.error(f"The saved output of run {view_id} isn't in the Volume anymore.")
             if st.button("Back to latest results"):
                 st.session_state.pop("view_run_id", None)
                 st.rerun()
             st.stop()
-        st.info(f"Showing the saved output of run {view_id}, started {format_time(saved.get('start_ms'))}. "
-                "This is not the latest run.")
+        st.info(f"You're looking at the saved output of run {view_id} (started {format_time(saved.get('start_ms'))}), "
+                "not the latest run.")
         return output, view_id, saved
 
     if runner.is_running(runner.get_run()):
-        st.info("A crediting run is in progress.")
+        st.info("A run is in progress right now.")
         st.page_link("app.py", label="Follow the run")
 
     try:
         output = load_latest_output()
     except Exception as exc:
-        st.error(f"Could not load results from the Volume: {exc}")
+        st.error(f"Couldn't load results from the Volume: {exc}")
         st.stop()
 
     if output is None:
-        empty_state("", "No crediting run yet", empty_text)
+        empty_state("", "No run yet", empty_text)
         _, mid, _ = st.columns([2, 1.4, 2])
-        if mid.button("Go to Configure", type="primary", use_container_width=True):
+        if mid.button("Go to Business rule Configuration", type="primary", use_container_width=True):
             st.switch_page("app.py")
         footer()
         st.stop()

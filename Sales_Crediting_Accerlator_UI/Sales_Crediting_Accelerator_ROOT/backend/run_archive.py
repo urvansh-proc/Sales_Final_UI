@@ -41,6 +41,7 @@ def _read_index() -> dict:
     return runs if isinstance(runs, dict) else {}
 
 
+@st.cache_data(ttl=20, show_spinner=False)
 def saved_runs() -> dict:
     """Saved runs as {run id (text): details}; empty if there are none or they can't be read."""
     try:
@@ -51,6 +52,7 @@ def saved_runs() -> dict:
 
 def _write_index(runs: dict) -> None:
     upload_json(RUNS_INDEX_PATH, {"runs": runs})
+    saved_runs.clear()
 
 
 def archive_run(run_id, start_ms=None, end_ms=None) -> bool:
@@ -124,6 +126,7 @@ def archive_missing(runs: list) -> int:
     return 0
 
 
+@st.cache_data(ttl=600, show_spinner=False)
 def load_saved_rules(run_id) -> dict | None:
     """The rules that were used for a saved run, or None."""
     try:
@@ -149,4 +152,5 @@ def delete_saved_run(run_id) -> None:
     index = _read_index()
     index.pop(key, None)
     _write_index(index)
+    load_saved_rules.clear()
     st.session_state.pop(_SAVED_CACHE_KEY, None)

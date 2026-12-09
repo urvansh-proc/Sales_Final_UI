@@ -106,7 +106,7 @@ def logic_text(cfg: dict) -> str:
     """The eligibility rule in words: OR inside a level, AND between levels."""
     groups = logic_groups(cfg)
     if not groups:
-        return "No eligibility rule is selected: every sale is eligible."
+        return "No rules selected, so every sale counts as eligible."
     return " AND ".join("(" + " OR ".join(labels) + ")" for _, labels in groups)
 
 

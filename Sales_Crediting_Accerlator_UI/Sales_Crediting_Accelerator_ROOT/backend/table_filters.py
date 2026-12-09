@@ -13,7 +13,7 @@ import streamlit as st
 
 from backend.formatting import pretty_name
 
-MAX_DROPDOWN = 20_000     # more different values than this: use a text box
+MAX_DROPDOWN = 1_500      # more different values than this: use a text box (a huge dropdown is slow to draw)
 FILTERS_PER_ROW = 4
 
 
@@ -68,19 +68,30 @@ def apply_filters(df: pd.DataFrame, columns: list, scope: str) -> pd.DataFrame:
     if not columns:
         return df
 
-    keep = pd.Series(True, index=df.index)
+    keep = None
+    cache = st.session_state.setdefault("_flt_options", {})
     for start in range(0, len(columns), FILTERS_PER_ROW):
         cells = st.columns(FILTERS_PER_ROW)
         for cell, col in zip(cells, columns[start:start + FILTERS_PER_ROW]):
             key = f"flt_{scope}_{col}"
             column = df[col]
-            if column.nunique(dropna=True) <= MAX_DROPDOWN:
-                options = sorted(_labels(pd.Series(column.dropna().unique())).tolist(), key=_sort_key)
-                if column.isna().any():
-                    options.append("(blank)")
+            known = cache.get((scope, col, len(df)))
+            if known is None:                      # counted once per table, not on every rerun
+                few = column.nunique(dropna=True) <= MAX_DROPDOWN
+                options = None
+                if few:
+                    options = sorted(_labels(pd.Series(column.dropna().unique())).tolist(), key=_sort_key)
+                    if column.isna().any():
+                        options.append("(blank)")
+                if len(cache) > 60:
+                    cache.clear()
+                known = cache[(scope, col, len(df))] = (few, options)
+            few, options = known
+            if few:
                 picked = cell.multiselect(pretty_name(col), options, key=key, placeholder="All")
                 if picked:
-                    keep &= _labels(column).isin(picked)
+                    match = _labels(column).isin(picked)
+                    keep = match if keep is None else keep & match
             else:
                 typed = cell.text_input(pretty_name(col), key=key, placeholder="Type to filter, separate with commas")
                 terms = [t.strip().lower() for t in typed.split(",") if t.strip()]
@@ -89,8 +100,10 @@ def apply_filters(df: pd.DataFrame, columns: list, scope: str) -> pd.DataFrame:
                     hit = pd.Series(False, index=df.index)
                     for term in terms:
                         hit |= text.str.contains(term, regex=False)
-                    keep &= hit
+                    keep = hit if keep is None else keep & hit
 
+    if keep is None:                               # nothing picked: show the table as it is, no copy
+        return df
     shown = df[keep]
     if len(shown) != len(df):
         st.caption(f"Showing {len(shown):,} of {len(df):,} rows.")

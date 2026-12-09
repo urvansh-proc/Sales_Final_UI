@@ -1,6 +1,7 @@
 """Data the QC / history / downloads pages share."""
 
 import io
+import json
 
 import pandas as pd
 import streamlit as st
@@ -15,6 +16,31 @@ from backend.summaries import _find_name_column, find_npi_column, product_summar
 from backend.ui import format_time
 from config.required_columns import REQUIRED_COLUMNS
 from config.required_files import REQUIRED_FILES
+
+
+_MEMO = "_memo"
+
+
+def memo(name: str, output, builder, extra=()):
+    """
+    Build something from the output once per session and reuse it on later reruns and pages.
+    The key follows the output (which file, when it changed), the column mapping and the PLPD / ZTT files,
+    so a new run or a new mapping builds it again. Results are shared, so callers must not change them.
+    """
+    files = st.session_state.get("uploaded_files", {})
+    mapping = st.session_state.get("column_mapping", {})
+    key = (
+        name, output.get("source"), output.get("updated_ms"), output.get("rows"),
+        json.dumps(mapping, sort_keys=True, default=str),
+        tuple((fid, (files.get(fid) or {}).get("path"), (files.get(fid) or {}).get("rows")) for fid in ("plpd", "ztt")),
+        extra,
+    )
+    store = st.session_state.setdefault(_MEMO, {})
+    if key not in store:
+        if len(store) >= 40:                 # keep the session small
+            store.clear()
+        store[key] = builder()
+    return store[key]
 
 
 def safe_output():
@@ -83,6 +109,7 @@ def history_frame(runs: list, saved: dict | None = None) -> pd.DataFrame:
 
 def csv_bytes(frame) -> bytes:
     return frame.to_csv(index=False).encode("utf-8")
+
 
 
 def territory_name_lookup() -> dict:

@@ -29,8 +29,8 @@ def output_freshness(output, files: dict) -> dict:
     ))
     newest = _newest_input_ms(paths)
     if newest is None:
-        return {"stale": None, "message": "Input times could not be read."}
+        return {"stale": None, "message": "Couldn't read the input file times."}
     if output["updated_ms"] + 1000 < newest:
-        return {"stale": True, "message": "The uploaded files, mapping or rules changed after this output was "
-                                          "produced. Run crediting again to refresh it."}
+        return {"stale": True, "message": "Files, mapping or rules changed after this output was created. "
+                                          "Run the calculation again to refresh it."}
     return {"stale": False, "message": "The output is newer than the current files, mapping and rules."}
