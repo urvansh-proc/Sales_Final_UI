@@ -12,6 +12,7 @@ from html import escape
 import streamlit as st
 
 from backend import pipeline_runner as runner
+from backend.app_state import start_new_run
 from backend.config_manager import (
     FILTERS, FILTER_LABELS, FILTER_LEVELS, LEGACY_RULES, QUARTERS, RULE_LABELS, SPLIT_CREDIT_RULE,
     TERRITORY_RULE_LABELS, clean_levels, get_config, logic_text, needed_file_ids,
@@ -90,6 +91,11 @@ if run and not run.get("handled"):
         st.switch_page("pages/3_Results.py")
     reason = run["result"] or run["state"]
     st.session_state["_run_failure"] = (f"The run failed ({reason}). {run['message']}", run.get("url"))
+
+done = st.session_state.pop("_new_run_done", None)
+if done:
+    st.success(f"Fresh start. Removed {done['uploads']} uploaded file(s) and {done['output']} result file(s), "
+               "and cleared the rules and mapping.")
 
 failure = st.session_state.get("_run_failure")
 if failure:
@@ -248,9 +254,16 @@ def _mapping_dialog(fid: str) -> None:
         st.rerun()        # closes the popup and refreshes the quarter list and the Run button
 
 
+def _two_cols():
+    """Two equal columns with a little extra room between them."""
+    left, _gap, right = st.columns([1, 0.06, 1], gap="medium")
+    return left, right
+
+
 def _label_row(fid: str, title: str, note: str = "") -> None:
     """The file's name with its small Sample Input button beside it, then a one-line description."""
-    name, btn = st.columns([5, 3], vertical_alignment="center")
+    name_w = len(title) * 1.5 + 2          # the name column is only as wide as the name, so the link sits right next to it
+    name, btn, _ = st.columns([name_w, 18, max(100 - name_w - 18, 5)], vertical_alignment="center", gap="small")
     name.markdown(f'<div class="sc-ft">{escape(title)}</div>', unsafe_allow_html=True)
     with btn:
         html('<span class="sc-samp-mark"></span>')      # marker: the CSS makes the next button small
@@ -315,7 +328,7 @@ def _upload_rows(items) -> None:
 
 def _demographic_pair() -> None:
     """Frozen (open) and Latest (closed) demographics side by side in one row."""
-    for col, (fid, title, note) in zip(st.columns(2, gap="large"), DEMOGRAPHICS):
+    for col, (fid, title, note) in zip(_two_cols(), DEMOGRAPHICS):
         with col:
             _label_row(fid, title, note)
             _file_body(fid, title)
@@ -361,7 +374,9 @@ html('<hr class="sc-divider">')
 
 # ---- input files + their mapping
 section("Input files")
-_upload_rows(CORE_FILES)
+_upload_row(*CORE_FILES[0])
+html('<hr class="sc-divider sc-sep">')
+_upload_row(*CORE_FILES[1])
 _persist_mapping()
 html('<hr class="sc-divider">')
 
@@ -378,7 +393,7 @@ if (period_options(profile_after), profile_problems(profile_after)) != (periods,
 html('<hr class="sc-divider">')
 
 # ---- time period for selection (left) and crediting conflicts (right), one row
-col_time, col_credit = st.columns(2, gap="large")
+col_time, col_credit = _two_cols()
 
 with col_time:
     html('<div class="sc-sec"><span class="t">Time period for Selection</span></div>'
@@ -412,8 +427,10 @@ html('<hr class="sc-divider">')
 
 # ---- rule files + their mapping
 section("Eligibility rule files")
-for _pair in (RULE_CARDS[:2], RULE_CARDS[2:]):
-    for _col, _card in zip(st.columns(2, gap="large"), _pair):
+for _i, _pair in enumerate((RULE_CARDS[:2], RULE_CARDS[2:])):
+    if _i:
+        html('<div class="sc-rowgap"></div>')
+    for _col, _card in zip(_two_cols(), _pair):
         with _col:
             _rule_card(*_card)
 _persist_mapping()
@@ -467,7 +484,6 @@ section("Run crediting")
 NEEDED_NOW = needed_file_ids(current)
 uploaded_ids = [fid for fid in NEEDED_NOW if files.get(fid, {}).get("path")]
 missing_ids = [fid for fid in NEEDED_NOW if fid not in uploaded_ids]
-st.progress(len(uploaded_ids) / len(NEEDED_NOW), text=f"{len(uploaded_ids)} of {len(NEEDED_NOW)} files uploaded")
 mapped_ok = all(
     all(mapping_state.get(fid, {}).get(c) for c in required_columns_for(fid, current))
     for fid in NEEDED_NOW
@@ -487,7 +503,9 @@ elif not split_ok:
 else:
     st.success(f"Ready to run {current['quarter']} {current['year']}.")
 
-_, b2 = st.columns([3, 1])
+b1, _, b2 = st.columns([1, 2, 1])
+if b1.button("Start new run", use_container_width=True):
+    st.session_state["confirm_new_run"] = True
 if b2.button("Run crediting", type="primary", disabled=not ready, use_container_width=True):
     try:
         save_config(current)
@@ -498,6 +516,24 @@ if b2.button("Run crediting", type="primary", disabled=not ready, use_container_
     except Exception as exc:
         st.error(f"Couldn't start the job: {exc}")
     else:
+        st.rerun()
+
+if st.session_state.get("confirm_new_run"):
+    st.warning(
+        "Start a new run? This permanently removes the uploaded files, column mapping, saved rules and results "
+        "from the Volume for everyone using the app. Past runs stay in Run history."
+    )
+    y, n, _ = st.columns([1.3, 1, 3])
+    if y.button("Yes, delete everything", type="primary", use_container_width=True):
+        st.session_state.pop("confirm_new_run", None)
+        try:
+            st.session_state["_new_run_done"] = start_new_run()
+        except Exception as exc:
+            st.error(f"Couldn't clear the run: {exc}")
+            st.stop()
+        st.rerun()
+    if n.button("Cancel", use_container_width=True, key="cancel_new_run"):
+        st.session_state.pop("confirm_new_run", None)
         st.rerun()
 
 footer()
