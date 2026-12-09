@@ -43,8 +43,8 @@ a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-sid
 /* ---------- Top bar ---------- */
 .sc-top{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:.6rem}
 .sc-topleft{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
-.sc-pagename{font-size:.95rem;font-weight:600;color:var(--sc-ink)}
-.sc-apptitle{font-size:clamp(1.5rem, 1.2rem + .9vw, 2.2rem);font-weight:700;color:var(--sc-primary-dark);letter-spacing:-.015em;line-height:1.1;text-align:right}
+.sc-pagename{font-size:clamp(1.5rem, 1.2rem + .9vw, 2.2rem);font-weight:700;color:var(--sc-ink);letter-spacing:-.015em;line-height:1.1}
+.sc-apptitle{font-size:.95rem;font-weight:600;color:var(--sc-primary-dark);line-height:1.1;text-align:right}
 .sc-toplogo{display:none;margin-bottom:.55rem}
 .sc-toplogo img{height:2.9rem;width:auto;display:block}
 .sc-toplogo{display:none!important}
