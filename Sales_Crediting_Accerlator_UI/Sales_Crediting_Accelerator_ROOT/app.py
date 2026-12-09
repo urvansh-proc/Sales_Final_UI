@@ -43,8 +43,8 @@ CORE_FILES = [
 ]
 # HCP demographic details: two files side by side in one row.
 DEMOGRAPHICS = [
-    ("open_demographics", "Frozen Alignment", "Open demographic"),
-    ("closed_demographics", "Latest Alignment", "Closed demographic"),
+    ("open_demographics", "Frozen Alignment", ""),
+    ("closed_demographics", "Latest Alignment", ""),
 ]
 # The four eligibility filters: (rule id, name, description). Two per row, each with a Yes / No switch.
 RULE_CARDS = [
@@ -266,13 +266,13 @@ def _two_cols():
 
 
 def _sample_link(fid: str) -> str:
-    """Blue 'Sample Input' link that downloads the blank column-header Excel file (no server round trip)."""
+    """Blue '(Sample Input)' link that downloads the blank column-header Excel file (no server round trip)."""
     if fid not in SAMPLE_COLUMNS:
         return ""
     data = base64.b64encode(sample_xlsx(fid)).decode()
     name = NAMES.get(fid, fid).replace(" ", "_")
     return (f'<a class="sc-samp" href="data:{XLSX_MIME};base64,{data}" '
-            f'download="{name}_sample_input.xlsx" title="Blank Excel file with the expected column headers">Sample Input</a>')
+            f'download="{name}_sample_input.xlsx" title="Blank Excel file with the expected column headers">(Sample Input)</a>')
 
 
 def _label_row(fid: str, title: str, note: str = "") -> None:
@@ -341,23 +341,22 @@ def _upload_rows(items) -> None:
         _upload_row(*item)
 
 
-def _demographic_pair() -> None:
-    """Frozen (open) and Latest (closed) demographics side by side in one row."""
-    for col, (fid, title, note) in zip(_two_cols(), DEMOGRAPHICS):
+def _pair(items) -> None:
+    """Two files side by side in one row: name + sample link (and description if any), then the upload field."""
+    for col, (fid, title, note) in zip(_two_cols(), items):
         with col:
             _label_row(fid, title, note)
             _file_body(fid, title)
 
 
 def _rule_card(rid: str, title: str, note: str) -> None:
-    """One filter: name + sample button, description, Yes / No, and the upload field only when Yes."""
+    """One filter: name + sample link, description, Yes / No. The upload field and its mapping show only when Yes;
+    when No, nothing else is drawn."""
     fid = FILE_OF_RULE[rid]
     _label_row(fid, title, note)
     st.radio("Apply this filter", ["Yes", "No"], key=f"cfg_use_{rid}", horizontal=True, on_change=_dirty)
     if st.session_state[f"cfg_use_{rid}"] == "Yes":
         _file_body(fid, title)
-    else:
-        html('<div class="sc-off">This filter is off, so no file is needed.</div>')
 
 
 def _persist_mapping() -> None:
@@ -391,15 +390,13 @@ html('<hr class="sc-divider">')
 
 # ---- input files + their mapping
 section("Input files")
-_upload_row(*CORE_FILES[0])
-html('<hr class="sc-divider sc-sep">')
-_upload_row(*CORE_FILES[1])
+_pair(CORE_FILES)
 _persist_mapping()
 html('<hr class="sc-divider">')
 
 # ---- HCP demographic details (open and closed side by side)
 section("HCP Demographic Details")
-_demographic_pair()
+_pair(DEMOGRAPHICS)
 _persist_mapping()
 
 # The period list is read from the PLPD file using its mapped columns. When the file or its mapping
@@ -407,7 +404,6 @@ _persist_mapping()
 profile_after = get_profile(files, mapping_state)
 if (period_options(profile_after), profile_problems(profile_after)) != (periods, profile_problems(profile)):
     st.rerun()
-html('<hr class="sc-divider">')
 
 # ---- time period for selection (left) and crediting conflicts (right), one row
 col_time, col_credit = _two_cols()
@@ -440,7 +436,6 @@ with col_credit:
         open_split, closed_split = int(saved["open_split"]), int(saved["closed_split"])   # not used for this rule
         total = int(open_split) + int(closed_split)
 split_ok = (not split_credit) or total == 100
-html('<hr class="sc-divider">')
 
 # ---- rule files + their mapping
 section("Eligibility rule files")
@@ -451,7 +446,6 @@ for _i, _pair in enumerate((RULE_CARDS[:2], RULE_CARDS[2:])):
         with _col:
             _rule_card(*_card)
 _persist_mapping()
-html('<hr class="sc-divider">')
 
 # ---- levels
 section("Set Filtration Priority",
@@ -497,7 +491,6 @@ if st.session_state.get("_cfg_dirty") and split_ok and (period_ok or not current
 html('<hr class="sc-divider">')
 
 # ---- run
-section("Run crediting")
 # Everything that would stop the run, collected in one place.
 YES_RULES = [r for r in FILE_OF_RULE if st.session_state[f"cfg_use_{r}"] == "Yes"]
 REQUIRED_IDS = list(dict.fromkeys(needed_file_ids(current) + [FILE_OF_RULE[r] for r in YES_RULES]))
@@ -528,14 +521,12 @@ ready = not problems
 
 if problems:
     items = "".join(f"<li>{escape(p)}</li>" for p in problems)
-    html(f'<div class="sc-warnbox"><div class="sc-warnbox-t">Can\'t run yet. Please fix the following:</div><ul>{items}</ul></div>')
-else:
-    st.success(f"Ready to run {current['quarter']} {current['year']}.")
+    html(f'<div class="sc-warnbox"><div class="sc-warnbox-t">Please fix the following before you submit:</div><ul>{items}</ul></div>')
 
 b1, _, b2 = st.columns([1, 2, 1])
 if b1.button("Start new run", use_container_width=True):
     st.session_state["confirm_new_run"] = True
-if b2.button("Run crediting", type="primary", disabled=not ready, use_container_width=True):
+if b2.button("Submit", type="primary", disabled=not ready, use_container_width=True):
     try:
         save_config(current)
         st.session_state.pop("view_run_id", None)
