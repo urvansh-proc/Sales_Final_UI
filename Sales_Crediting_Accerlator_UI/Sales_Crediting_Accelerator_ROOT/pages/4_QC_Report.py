@@ -1,8 +1,8 @@
-"""Step 4 - QC report: confirm the data and allocation checks before sharing the run."""
+"""QC report: the data and allocation checks to go through before sharing the run."""
 
 from backend.ui import empty_state, footer, html, page_title, setup_page
 
-setup_page("QC review")
+setup_page("QC report")
 
 from html import escape
 
@@ -10,14 +10,14 @@ import streamlit as st
 
 from backend.page_data import qc_checks, safe_output
 
-page_title("QC review", "Review the data checks and credit allocations before sharing the results.")
+page_title("QC report", "Quick checks on the data and the credit allocation. Go through them before you share this run.")
 
 output = safe_output()
 if output is None:
-    empty_state("", "QC review will appear after a run",
-                "Run the crediting calculation to see checks for data coverage, eligibility rules and credit allocation.")
+    empty_state("", "No QC report yet",
+                "Run the calculation first. Once there's output, the checks cover data coverage, filters and credit allocation.")
     _, mid, _ = st.columns([2, 1.4, 2])
-    if mid.button("Go to business rule Configuration", type="primary", use_container_width=True):
+    if mid.button("Go to Business rule Configuration", type="primary", use_container_width=True):
         st.switch_page("app.py")
     footer()
     st.stop()
