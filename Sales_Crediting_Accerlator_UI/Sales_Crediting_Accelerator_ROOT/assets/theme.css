@@ -1,4 +1,4 @@
-
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 /* Sales Crediting Accelerator - ProcDNA theme: deep navy + logo blues on a white canvas.
    Everything scales with the screen: the root font size is fluid, so one stylesheet fits a laptop and a large monitor. */
 :root{
@@ -8,7 +8,7 @@
   --sc-side:#08164d; --sc-side-2:#0f2672; --sc-side-line:#1a3180;
   --sc-warn:#b45309; --sc-bad:#b42318; --sc-good:#0b7a4b;
   --sc-shadow:0 1px 2px rgba(10,35,110,.06), 0 10px 28px -14px rgba(10,35,110,.22);
-  --sc-font:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
+  --sc-font:"Inter","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
 }
 html{font-size:clamp(14px, calc(11px + .36vw), 19px)!important}
 html, body, .stApp, [data-testid="stAppViewContainer"]{background:var(--sc-bg)!important; color:var(--sc-ink); font-family:var(--sc-font)}
@@ -17,7 +17,8 @@ html, body, .stApp, [data-testid="stAppViewContainer"]{background:var(--sc-bg)!i
 header[data-testid="stHeader"]{background:transparent!important}
 .block-container{max-width:min(112rem, 95vw)!important; padding:1.2rem clamp(1rem, 2.6vw, 3.5rem) 3.5rem!important}
 h1,h2,h3,h4,h5{color:var(--sc-ink); letter-spacing:-.015em; font-weight:700}
-[data-testid="stMarkdownContainer"] p{font-size:.95rem; line-height:1.55}
+[data-testid="stMarkdownContainer"] p{font-size:1rem; line-height:1.6}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p{font-size:.88rem!important; color:var(--sc-muted)!important; line-height:1.5}
 
 /* ---------- Sidebar ---------- */
 section[data-testid="stSidebar"]{background:var(--sc-side)!important; width:clamp(15rem,17vw,19.5rem)!important; min-width:clamp(15rem,17vw,19.5rem)!important}
@@ -31,10 +32,10 @@ section[data-testid="stSidebar"] > div{background:var(--sc-side)!important}
 .sc-brand-s{font-size:.82rem;color:#9fb3e3!important;font-weight:500;letter-spacing:.02em}
 .sc-side-label{font-size:.68rem;font-weight:700;letter-spacing:.11em;color:#8ea6dd!important;margin:1.1rem 0 .45rem .3rem}
 .sc-side-rule{border:0;border-top:1px solid var(--sc-side-line);margin:1.2rem 0 0}
-.sc-side-foot{font-size:.74rem;line-height:1.5;color:#9fb3e3!important;margin-top:1.6rem;padding-top:1rem;border-top:1px solid var(--sc-side-line)}
+.sc-side-foot{font-size:.8rem;line-height:1.5;color:#9fb3e3!important;margin-top:1.6rem;padding-top:1rem;border-top:1px solid var(--sc-side-line)}
 .sc-side-foot b{color:#dbe6fb!important}
 a[data-testid="stPageLink-NavLink"]{display:flex!important;align-items:center;gap:.7rem;padding:.55rem .8rem!important;border-radius:10px;text-decoration:none!important;border:0!important;transition:background .15s}
-a[data-testid="stPageLink-NavLink"] p{color:#dbe6fb!important;font-size:.92rem;font-weight:600;margin:0}
+a[data-testid="stPageLink-NavLink"] p{color:#dbe6fb!important;font-size:.95rem;font-weight:600;margin:0;line-height:1.3}
 a[data-testid="stPageLink-NavLink"]:hover{background:#12296f!important}
 a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-side-2)!important; box-shadow:inset 3px 0 0 var(--sc-accent)}
 
@@ -45,7 +46,7 @@ a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-sid
 .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .sc-toplogo{display:block}
 .sc-crumb{font-size:.95rem;color:var(--sc-muted);font-weight:500} .sc-crumb b{display:block;color:var(--sc-ink);font-size:1rem;margin-top:.15rem;font-weight:700}
 .sc-chips{display:flex;gap:.5rem;flex-wrap:wrap}
-.sc-chip{font-size:.78rem;font-weight:600;padding:.3rem .7rem;border-radius:999px;background:var(--sc-tint);color:var(--sc-primary-dark);border:1px solid var(--sc-tint-2)}
+.sc-chip{font-size:.84rem;font-weight:600;padding:.3rem .7rem;border-radius:999px;background:var(--sc-tint);color:var(--sc-primary-dark);border:1px solid var(--sc-tint-2)}
 .sc-hr{border:0;height:2px;border-radius:0;background:var(--sc-primary);margin:.3rem 0 1.5rem}
 
 /* ---------- Titles + sections ---------- */
@@ -54,38 +55,42 @@ a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-sid
 .sc-sub{color:var(--sc-muted);font-size:1rem;margin-bottom:1.5rem;max-width:62rem}
 .sc-sec{display:flex;gap:.7rem;align-items:baseline;margin:1.8rem 0 .25rem}
 .sc-sub2{font-size:.95rem;font-weight:650;color:var(--sc-ink);margin:1.2rem 0 .5rem}
-.sc-sec .t{font-size:1.12rem;font-weight:700;color:var(--sc-ink)}
-.sc-secsub{color:var(--sc-muted);font-size:.9rem;margin:0 0 .9rem}
+.sc-sec .t{font-size:1.2rem;font-weight:700;color:var(--sc-ink)}
+.sc-secsub{color:var(--sc-muted);font-size:.97rem;line-height:1.5;margin:0 0 1rem;max-width:62rem}
 .sc-divider{border:0;border-top:1px solid var(--sc-line);margin:1.5rem 0 0}
 
 /* ---------- Cards ---------- */
 .sc-card{background:var(--sc-card);border:1px solid var(--sc-line);border-radius:14px;padding:1rem 1.1rem;margin-bottom:.6rem;box-shadow:var(--sc-shadow)}
 .sc-card h4{margin:0 0 .15rem;font-size:.98rem}
 .sc-card p{margin:0;color:var(--sc-muted);font-size:.82rem}
-.sc-status{font-size:.8rem;margin:.35rem 0 1rem;color:var(--sc-muted)}
+.sc-status{font-size:.88rem;margin:.4rem 0 .2rem;color:var(--sc-muted)}
+/* upload row: white box (name, note, sample input) on the left, file picker on the right */
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-filebox){background:#fff;border:1px solid var(--sc-line)!important;border-radius:14px;box-shadow:var(--sc-shadow);padding:.55rem .65rem}
+.sc-ft{font-weight:700;font-size:1.05rem;color:var(--sc-ink);line-height:1.25}
+.sc-fd{color:var(--sc-muted);font-size:.92rem;margin:.15rem 0 .7rem;line-height:1.4}
 .sc-status.ok{color:var(--sc-good)} .sc-status b{color:var(--sc-ink)}
 
 .sc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr));gap:.9rem;margin:.4rem 0 1.4rem}
 .sc-kpi{background:var(--sc-card);border:1px solid var(--sc-line);border-top:3px solid var(--sc-primary-2);border-radius:14px;padding:.95rem 1.1rem;box-shadow:var(--sc-shadow)}
-.sc-kpi .l{font-size:.72rem;color:var(--sc-muted);font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+.sc-kpi .l{font-size:.78rem;color:var(--sc-muted);font-weight:700;text-transform:uppercase;letter-spacing:.07em}
 .sc-kpi .v{font-size:clamp(1.35rem, 1.1rem + .6vw, 1.85rem);font-weight:800;margin-top:.2rem;color:var(--sc-primary-dark);letter-spacing:-.02em}
 .sc-empty{text-align:center;padding:3rem 1rem 1.6rem;border-bottom:1px solid var(--sc-line)}
 .sc-empty .ic{width:3rem;height:3rem;border-radius:14px;background:var(--sc-tint);margin:0 auto 1rem;display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:var(--sc-primary)}
-.sc-empty h3{margin:0 0 .4rem;font-size:1.1rem} .sc-empty p{color:var(--sc-muted);max-width:36rem;margin:0 auto 1rem;font-size:.92rem}
+.sc-empty h3{margin:0 0 .4rem;font-size:1.1rem} .sc-empty p{color:var(--sc-muted);max-width:36rem;margin:0 auto 1rem;font-size:.97rem}
 .sc-qc{display:flex;gap:.9rem;align-items:flex-start;padding:.9rem 0 .9rem .9rem;border-bottom:1px solid var(--sc-line);border-left:3px solid var(--sc-tint-2)}
 .sc-qc.pass{border-left-color:var(--sc-good)} .sc-qc.review{border-left-color:var(--sc-warn)}
 .sc-qc.fail{border-left-color:var(--sc-bad)} .sc-qc.info{border-left-color:var(--sc-primary-2)}
 .sc-qc.pass .tag{background:#d9f0e4;color:var(--sc-good)} .sc-qc.review .tag{background:#fdecd2;color:var(--sc-warn)}
 .sc-qc.fail .tag{background:#fbdcd8;color:var(--sc-bad)}
-.sc-qc .t{font-weight:650;font-size:.95rem} .sc-qc .d{color:var(--sc-muted);font-size:.84rem;margin-top:.1rem}
+.sc-qc .t{font-weight:650;font-size:1rem} .sc-qc .d{color:var(--sc-muted);font-size:.92rem;line-height:1.45;margin-top:.15rem}
 .sc-qc .tag{margin-left:auto;font-size:.72rem;font-weight:700;padding:.22rem .6rem;border-radius:999px;background:var(--sc-tint);color:var(--sc-primary-dark);white-space:nowrap}
 .sc-dl{display:flex;gap:1rem;align-items:center;padding:.9rem 0 .2rem}
 .sc-dl .ic{width:2.6rem;height:2.6rem;border-radius:11px;background:var(--sc-tint);display:flex;align-items:center;justify-content:center;color:var(--sc-primary)}
-.sc-dl .t{font-weight:650;font-size:.96rem} .sc-dl .d{color:var(--sc-muted);font-size:.82rem}
-.sc-foot{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;color:var(--sc-muted);font-size:.76rem;margin-top:2.6rem;padding-top:1rem;border-top:1px solid var(--sc-line)}
+.sc-dl .t{font-weight:650;font-size:.96rem} .sc-dl .d{color:var(--sc-muted);font-size:.9rem}
+.sc-foot{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;color:var(--sc-muted);font-size:.84rem;margin-top:2.6rem;padding-top:1rem;border-top:1px solid var(--sc-line)}
 
 /* ---------- Streamlit widgets ---------- */
-label, [data-testid="stWidgetLabel"] p{font-weight:600!important;font-size:.85rem!important;color:var(--sc-ink)!important}
+label, [data-testid="stWidgetLabel"] p{font-weight:600!important;font-size:.92rem!important;color:var(--sc-ink)!important}
 [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"], textarea{background:#fff!important;border-color:var(--sc-line)!important;border-radius:10px!important}
 [data-baseweb="select"] > div:focus-within, [data-baseweb="input"]:focus-within{border-color:var(--sc-primary-2)!important;box-shadow:0 0 0 3px #d4e4fb!important}
 span[data-baseweb="tag"]{background:var(--sc-primary)!important;border-radius:7px!important}
@@ -109,21 +114,20 @@ div[data-testid="stAlert"]{border-radius:12px}
 
 /* ---------- Tables: headings and values centred ---------- */
 .sc-tbl, .sc-gtable{overflow:auto;max-height:min(72vh,46rem);border:1px solid var(--sc-line);border-radius:14px;background:var(--sc-card);margin:.5rem 0;box-shadow:var(--sc-shadow)}
-.sc-tbl table, .sc-gtable table{border-collapse:separate;border-spacing:0;width:100%;font-size:.84rem}
-.sc-tbl th, .sc-tbl td, .sc-gtable th, .sc-gtable td{padding:.5rem .85rem;border-bottom:1px solid #e5edf9;white-space:nowrap;text-align:center;vertical-align:middle}
-.sc-tbl thead th, .sc-gtable thead th{position:sticky;z-index:2;background:var(--sc-tint);color:var(--sc-primary-dark);font-weight:700;font-size:.78rem;letter-spacing:.02em}
-.sc-tbl thead th{top:0;border-bottom:2px solid var(--sc-tint-2)}
+.sc-tbl table, .sc-gtable table{border-collapse:separate;border-spacing:0;width:100%;font-size:.92rem;font-variant-numeric:tabular-nums}
+.sc-tbl th, .sc-tbl td, .sc-gtable th, .sc-gtable td{padding:.6rem .95rem;border-bottom:1px solid #e5edf9;white-space:nowrap;text-align:center;vertical-align:middle;line-height:1.35}
+.sc-tbl thead th, .sc-gtable thead th{position:sticky;z-index:2;background:var(--sc-tint);color:var(--sc-primary-dark);font-weight:700;font-size:.85rem;letter-spacing:.01em}
+.sc-tbl thead th{top:0;border-bottom:2px solid var(--sc-tint-2);white-space:normal;min-width:6.5rem}
 .sc-tbl tbody tr:nth-child(even) td, .sc-gtable tbody tr:nth-child(even) td{background:#f8fbff}
 .sc-tbl tbody tr:hover td, .sc-gtable tbody tr:hover td{background:#e9f1fd}
-.sc-tbl td.num, .sc-gtable td.n{font-variant-numeric:tabular-nums}
-.sc-tbl td.dim{color:#9aa8c6}
+.sc-tbl td.dim{color:#8392b3}
 .sc-tbl a{color:var(--sc-primary-2);font-weight:650;text-decoration:none}
 .sc-tbl a:hover{text-decoration:underline}
 /* territory summary: product groups across the top */
 .sc-gtable .gs{border-left:1px solid var(--sc-tint-2)}
-.sc-gtable thead tr:first-child th.g{top:0;background:var(--sc-primary-dark);color:#fff;font-size:.86rem;font-weight:700;border-left-color:#0a2a8f}
-.sc-gtable thead th{height:2.3rem;box-sizing:border-box}
-.sc-gtable thead tr:nth-child(2) th{top:2.3rem}
+.sc-gtable thead tr:first-child th.g{top:0;background:var(--sc-primary-dark);color:#fff;font-size:.92rem;font-weight:700;border-left-color:#0a2a8f}
+.sc-gtable thead th{height:2.6rem;box-sizing:border-box;padding-top:.3rem;padding-bottom:.3rem}
+.sc-gtable thead tr:nth-child(2) th{top:2.6rem}
 .sc-gtable thead th.t{left:0;z-index:3;top:0}
 .sc-gtable td.t{position:sticky;left:0;background:var(--sc-card)!important;font-weight:600;color:var(--sc-ink);z-index:1}
 .sc-gtable td.n{font-weight:500}
@@ -133,314 +137,4 @@ div[data-testid="stAlert"]{border-radius:12px}
   .sc-top{flex-direction:column}
   .sc-title{font-size:1.6rem}
   .sc-kpis{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
-  [data-testid="column"]:has(.sc-snap), [data-testid="stColumn"]:has(.sc-snap){position:static}
-}
-
-
-/* ---------- Refined enterprise layout ---------- */
-:root{
-  --sc-font:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
-}
-html{font-size:15px!important}
-.block-container{max-width:96rem!important;padding:1.35rem clamp(1.25rem,2.8vw,3rem) 3rem!important}
-.stApp p, [data-testid="stMarkdownContainer"] p{line-height:1.55}
-.sc-title{font-size:2rem;font-weight:700;letter-spacing:-.02em;line-height:1.2}
-.sc-sub{font-size:.96rem;line-height:1.55;max-width:68rem;margin-bottom:1.25rem}
-.sc-eyebrow{font-size:.74rem;letter-spacing:.075em}
-.sc-sec{margin:1.55rem 0 .25rem}
-.sc-sec .t{font-size:1.08rem;letter-spacing:-.01em}
-.sc-secsub{font-size:.88rem;line-height:1.5;margin-bottom:.8rem}
-.sc-sub2{font-size:.9rem;margin:1rem 0 .45rem}
-label,[data-testid="stWidgetLabel"] p{font-size:.84rem!important;font-weight:600!important}
-[data-testid="stCaptionContainer"] p, .stCaption{font-size:.79rem!important;line-height:1.45!important;color:var(--sc-muted)!important}
-[data-baseweb="input"],[data-baseweb="select"]>div,[data-baseweb="textarea"],textarea{min-height:2.55rem;border-radius:8px!important}
-button{transition:background-color .12s ease,border-color .12s ease}
-.sc-chip{font-size:.76rem;padding:.28rem .65rem}
-.sc-divider{margin:1.25rem 0 0}
-
-/* One source file per row: file description/template on the left, upload on the right. */
-.sc-upload-info{
-  min-height:5.15rem;box-sizing:border-box;background:#fff;border:1px solid var(--sc-line);
-  border-radius:10px;padding:.85rem 1rem;display:flex;flex-direction:column;justify-content:center;
-  box-shadow:0 1px 2px rgba(10,35,110,.04)
-}
-.sc-upload-title{font-size:.94rem;font-weight:650;color:var(--sc-ink);line-height:1.35}
-.sc-upload-note{font-size:.81rem;color:var(--sc-muted);line-height:1.45;margin-top:.22rem}
-.sc-upload-info + div{margin-top:.3rem}
-.sc-upload-divider{border:0;border-top:1px solid #e8eef8;margin:.8rem 0 1rem}
-[data-testid="stFileUploader"]{min-height:5.15rem;display:flex;align-items:center}
-[data-testid="stFileUploader"] section{width:100%}
-div[data-testid="stFileUploaderDropzone"]{min-height:4.85rem;padding:.55rem .8rem;border-radius:10px}
-div[data-testid="stFileUploaderDropzone"]>div{align-items:center}
-.sc-status{font-size:.78rem;line-height:1.45;margin:.45rem 0 .75rem}
-.sc-status.ok{color:var(--sc-good)}
-.sc-status b{font-weight:650}
-
-/* Tables: consistent alignment, comfortable density and stable numeric reading. */
-.sc-tbl,.sc-gtable{border-radius:10px;box-shadow:0 1px 3px rgba(10,35,110,.06);max-height:68vh}
-.sc-tbl table,.sc-gtable table{font-size:.81rem}
-.sc-tbl th,.sc-tbl td,.sc-gtable th,.sc-gtable td{padding:.55rem .7rem;text-align:center;vertical-align:middle;line-height:1.35}
-.sc-tbl thead th,.sc-gtable thead th{font-size:.76rem;white-space:normal;min-width:5rem}
-.sc-tbl tbody td,.sc-gtable tbody td{font-variant-numeric:tabular-nums}
-.sc-tbl tbody tr:nth-child(even) td,.sc-gtable tbody tr:nth-child(even) td{background:#f7faff}
-.sc-gtable thead tr:first-child th.g{font-size:.82rem}
-.sc-gtable thead th{height:auto;min-height:2.3rem}
-.sc-gtable thead tr:nth-child(2) th{top:2.5rem}
-.sc-gtable td.t{font-weight:650}
-.sc-foot{font-size:.74rem;margin-top:2rem}
-[data-testid="stExpander"]{border-radius:10px}
-[data-testid="stTabs"] button[role="tab"] p{font-size:.88rem}
-
-/* The Configure page no longer uses a fixed rule snapshot column. */
-.sc-snap{display:none!important}
-@media(max-width:900px){
-  .block-container{padding:1rem 1rem 2rem!important}
-  .sc-upload-info{min-height:4.5rem}
-  [data-testid="stFileUploader"]{min-height:4.5rem}
-}
-
-/* Keep the file description, title and sample template visually together. */
-[data-testid="stColumn"]:has(.sc-upload-info){
-  border:1px solid var(--sc-line);border-radius:10px;background:#fff;
-  padding:.7rem .8rem .55rem;box-sizing:border-box;
-}
-[data-testid="stColumn"]:has(.sc-upload-info) .sc-upload-info{
-  min-height:auto;border:0;box-shadow:none;padding:.15rem .1rem .5rem;
-}
-[data-testid="stColumn"]:has(.sc-upload-info) [data-testid="stDownloadButton"] button{
-  width:100%;min-height:2.2rem;font-size:.8rem;
-}
-
-/* Native Streamlit data grids used for run history and compact previews. */
-[data-testid="stDataFrame"]{border:1px solid var(--sc-line);border-radius:10px;overflow:hidden}
-[data-testid="stDataFrame"] [role="columnheader"]{font-weight:650}
-
-
-/* ---------- Responsive layout and upload cards ---------- */
-html{font-size:clamp(15px, .82vw, 18px)!important}
-.block-container{
-  width:100%!important;max-width:none!important;margin:0 auto!important;
-  padding:1.15rem clamp(1rem,2.2vw,2.6rem) 2.5rem!important;
-}
-.sc-upload-title{font-size:1rem;font-weight:700;line-height:1.35;color:var(--sc-ink)}
-.sc-upload-note{font-size:.88rem;line-height:1.45;color:var(--sc-muted);margin-top:.25rem}
-/* Do not style Streamlit's generic bordered wrapper globally.
-   It is reused by unrelated UI elements, including sidebar content. */
-[data-testid="stFileUploader"]{width:100%;min-width:0;min-height:5.1rem;display:flex;align-items:center}
-[data-testid="stFileUploader"] section{width:100%;min-width:0}
-div[data-testid="stFileUploaderDropzone"]{
-  width:100%;min-height:4.8rem;box-sizing:border-box;padding:.65rem .9rem!important;
-  display:flex;align-items:center;border-radius:11px!important;
-}
-div[data-testid="stFileUploaderDropzone"]>div{width:100%;align-items:center;gap:.65rem}
-[data-testid="stFileUploader"] [data-testid="stWidgetLabel"]{display:none!important}
-.sc-upload-divider{margin:.65rem 0 .85rem!important}
-.sc-status{font-size:.84rem!important;line-height:1.5;margin:.5rem 0 .7rem!important}
-.sc-kpi .v{color:#29496f!important;font-weight:700!important}
-.sc-kpi .l{font-size:.76rem!important;color:#536987!important}
-.sc-kpi{padding:1rem 1.15rem}
-.sc-tbl th,.sc-tbl td,.sc-gtable th,.sc-gtable td{font-size:.86rem;line-height:1.4;padding:.6rem .75rem}
-[data-testid="stDataFrame"]{width:100%!important}
-[data-testid="stDataFrame"] [role="gridcell"]{font-variant-numeric:tabular-nums}
-[data-testid="stDataFrame"] [role="columnheader"]{text-align:center!important}
-[data-testid="stDataFrame"] [role="gridcell"]{text-align:center!important}
-
-/* Tablet and narrow desktop: stack each upload card and drop zone instead of squeezing them. */
-@media (max-width:1100px){
-  [data-testid="stHorizontalBlock"]:has(.sc-upload-title){
-    flex-wrap:wrap!important;gap:.55rem!important;
-  }
-  [data-testid="stHorizontalBlock"]:has(.sc-upload-title)>[data-testid="column"]{
-    flex:1 1 100%!important;width:100%!important;min-width:100%!important;
-  }
-  .sc-upload-divider{margin:.6rem 0 .75rem!important}
-}
-@media (max-width:900px){
-  .block-container{padding:.9rem .9rem 2rem!important}
-  .sc-title{font-size:1.75rem}
-  .sc-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.7rem}
-  .sc-kpi .v{font-size:1.45rem}
-  section[data-testid="stSidebar"]{width:17rem!important;min-width:17rem!important}
-}
-@media (max-width:620px){
-  .sc-top{gap:.6rem}
-  .sc-sub{font-size:.94rem}
-  .sc-sec .t{font-size:1.02rem}
-  .sc-kpis{grid-template-columns:1fr 1fr}
-  .sc-kpi{padding:.8rem}
-  .sc-kpi .v{font-size:1.2rem;overflow-wrap:anywhere}
-  [data-testid="stDataFrame"]{overflow-x:auto}
-  .sc-tbl,.sc-gtable{max-width:100%;overflow-x:auto}
-}
-
-
-/* ---------- Clean upload layout: one restrained card, no nested frames ---------- */
-[data-testid="stColumn"]:has(.sc-upload-title){
-  background:#fff!important;
-  border:1px solid #d9e1ec!important;
-  border-radius:9px!important;
-  padding:.8rem .9rem!important;
-  box-sizing:border-box!important;
-  min-width:0!important;
-  box-shadow:none!important;
-}
-[data-testid="stColumn"]:has(.sc-upload-title) .sc-upload-title{
-  margin:0!important;padding:0!important;font-size:1rem!important;
-  line-height:1.35!important;color:#142b4b!important;font-weight:650!important;
-}
-[data-testid="stColumn"]:has(.sc-upload-title) .sc-upload-note{
-  margin:.22rem 0 .55rem!important;font-size:.86rem!important;
-  line-height:1.45!important;color:#61718a!important;
-}
-[data-testid="stColumn"]:has(.sc-upload-title) [data-testid="stDownloadButton"]{
-  margin:0!important;width:auto!important;
-}
-[data-testid="stColumn"]:has(.sc-upload-title) [data-testid="stDownloadButton"] button{
-  width:auto!important;min-height:2rem!important;padding:.32rem .75rem!important;
-  font-size:.84rem!important;border-radius:7px!important;
-}
-/* Remove the extra frame around the upload drop zone; keep only its blue surface. */
-[data-testid="stFileUploader"]{
-  border:0!important;background:transparent!important;padding:0!important;
-  box-shadow:none!important;min-width:0!important;
-}
-[data-testid="stFileUploader"] section{
-  border:0!important;background:transparent!important;padding:0!important;
-  box-shadow:none!important;
-}
-div[data-testid="stFileUploaderDropzone"]{
-  border:1px dashed #b9cce6!important;
-  background:#edf4fd!important;
-  box-shadow:none!important;border-radius:9px!important;
-  min-height:4.4rem!important;
-}
-[data-testid="stFileUploader"] [data-testid="stWidgetLabel"]{display:none!important}
-/* Never apply white backgrounds or borders to sidebar wrappers. */
-section[data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"],
-section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{
-  background:transparent!important;box-shadow:none!important;
-}
-section[data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"]{
-  border:0!important;padding:0!important;
-}
-@media(max-width:900px){
-  [data-testid="stColumn"]:has(.sc-upload-title){
-    padding:.7rem!important;
-  }
-}
-
-
-/* ---------- Final compact upload layout ---------- */
-/* Keep the app readable on large monitors without stretching every section. */
-.block-container{
-  width:100%!important;
-  max-width:84rem!important;
-  margin-left:auto!important;
-  margin-right:auto!important;
-  padding:1.25rem clamp(1rem,2vw,2rem) 2.5rem!important;
-}
-html{font-size:16px!important}
-.sc-title{font-size:1.9rem!important;line-height:1.22!important}
-.sc-sub,.sc-secsub{line-height:1.5!important}
-.sc-upload-divider{margin:.7rem 0 .85rem!important}
-
-/* The information card: exactly one restrained border around title,
-   description and Sample Input. Do not border the entire Streamlit column. */
-[data-testid="stColumn"]:has(.sc-upload-title){
-  border:0!important;background:transparent!important;
-  box-shadow:none!important;padding:0!important;min-width:0!important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title){
-  border:1px solid #d8e1ed!important;
-  border-radius:9px!important;
-  background:#fff!important;
-  box-shadow:0 1px 2px rgba(20,43,75,.04)!important;
-  padding:.75rem .85rem!important;
-  min-width:0!important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title) [data-testid="stVerticalBlock"]{
-  gap:.35rem!important;
-}
-.sc-upload-title{
-  font-size:.98rem!important;font-weight:650!important;
-  line-height:1.35!important;color:#18304f!important;
-  overflow-wrap:anywhere!important;word-break:normal!important;
-}
-.sc-upload-note{
-  font-size:.86rem!important;line-height:1.45!important;
-  color:#65748a!important;margin:.18rem 0 .35rem!important;
-  overflow-wrap:anywhere!important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title) [data-testid="stDownloadButton"]{
-  width:auto!important;margin:0!important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title) [data-testid="stDownloadButton"] button{
-  width:auto!important;min-height:2.1rem!important;
-  padding:.32rem .75rem!important;font-size:.84rem!important;
-  white-space:normal!important;
-}
-
-/* The right side is a single drop zone, not another card inside a card. */
-[data-testid="stFileUploader"]{
-  width:100%!important;min-width:0!important;
-  min-height:4.65rem!important;padding:0!important;
-  background:transparent!important;border:0!important;box-shadow:none!important;
-  display:flex!important;align-items:center!important;
-}
-[data-testid="stFileUploader"] section{
-  width:100%!important;min-width:0!important;
-  padding:0!important;background:transparent!important;border:0!important;
-  box-shadow:none!important;
-}
-div[data-testid="stFileUploaderDropzone"]{
-  width:100%!important;min-width:0!important;box-sizing:border-box!important;
-  min-height:4.35rem!important;padding:.55rem .8rem!important;
-  border:1px dashed #b9cce6!important;border-radius:9px!important;
-  background:#edf4fd!important;box-shadow:none!important;
-}
-div[data-testid="stFileUploaderDropzone"]>div{
-  min-width:0!important;display:flex!important;align-items:center!important;
-  gap:.6rem!important;flex-wrap:wrap!important;
-}
-div[data-testid="stFileUploaderDropzone"] button{
-  white-space:nowrap!important;flex:0 0 auto!important;
-  font-size:.84rem!important;
-}
-[data-testid="stFileUploader"] [data-testid="stWidgetLabel"]{display:none!important}
-
-/* Keep filenames and validation messages on their own lines without clipping. */
-.sc-status{
-  font-size:.82rem!important;line-height:1.5!important;
-  margin:.45rem 0 .7rem!important;overflow-wrap:anywhere!important;
-}
-[data-testid="stAlert"]{
-  font-size:.86rem!important;line-height:1.5!important;
-}
-[data-testid="stAlert"] p{
-  line-height:1.5!important;overflow-wrap:anywhere!important;
-}
-
-/* Prevent text and controls from colliding at tablet/mobile widths. */
-@media(max-width:1050px){
-  .block-container{max-width:100%!important;padding:1rem!important}
-  [data-testid="stHorizontalBlock"]:has(.sc-upload-title){
-    align-items:stretch!important;gap:.65rem!important;
-  }
-  [data-testid="stHorizontalBlock"]:has(.sc-upload-title)>[data-testid="column"]{
-    min-width:0!important;
-  }
-}
-@media(max-width:720px){
-  [data-testid="stHorizontalBlock"]:has(.sc-upload-title){
-    flex-direction:column!important;
-  }
-  [data-testid="stHorizontalBlock"]:has(.sc-upload-title)>[data-testid="column"]{
-    width:100%!important;flex:1 1 100%!important;
-  }
-  [data-testid="stVerticalBlockBorderWrapper"]:has(.sc-upload-title){
-    padding:.7rem .75rem!important;
-  }
-  .sc-upload-title{font-size:.95rem!important}
-  .sc-upload-note{font-size:.84rem!important}
-  div[data-testid="stFileUploaderDropzone"]{min-height:4rem!important}
 }
