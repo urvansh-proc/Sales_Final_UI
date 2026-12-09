@@ -84,14 +84,9 @@ def setup_page(title: str) -> None:
                  "then redeploy.")
         st.stop()
 
-    from backend.config_manager import get_config, needed_file_ids, period_label
-    files = st.session_state.get("uploaded_files", {})
-    needed = needed_file_ids(get_config())
-    uploaded = sum(1 for fid in needed if files.get(fid, {}).get("path"))
     html(f'<div class="sc-top"><div class="sc-topleft"><span class="sc-pagename">{escape(title)}</span>'
-         f'<span class="sc-chip dot">{escape(period_label())}</span>'
-         f'<span class="sc-chip">{uploaded}/{len(needed)} files</span></div>'
-         '<div class="sc-apptitle">Sales Crediting Accelerator</div></div><hr class="sc-hr">')
+         '</div>'
+                  '<div class="sc-apptitle">Sales Crediting Accelerator</div></div><hr class="sc-hr">')
 
 
 def page_title(title: str, subtitle: str = "") -> None:
