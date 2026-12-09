@@ -213,8 +213,78 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(text).lower())
 
 
+def _required_for(fid: str) -> list:
+    """Columns that must be mapped for a file (includes the PLPD ICD columns while ICD is in a level)."""
+    return required_columns_for(fid, cfg_now)
+
+
+def _auto_map(fid: str) -> None:
+    """Keep earlier choices that still exist in the file and match the remaining columns by name."""
+    info = files.get(fid) or {}
+    names = info.get("column_names") or []
+    if not names:
+        return
+    saved_map = mapping_state.get(fid, {})
+    by_name = {_norm(n): n for n in names}
+    found = {}
+    for col in _required_for(fid):
+        pick = saved_map.get(col) if saved_map.get(col) in names else by_name.get(_norm(col))
+        if pick:
+            found[col] = pick
+    if found != saved_map:
+        mapping_state[fid] = found
+
+
+def _mapped_count(fid: str) -> tuple:
+    names = (files.get(fid) or {}).get("column_names") or []
+    required = _required_for(fid)
+    mapping = mapping_state.get(fid, {})
+    return sum(1 for c in required if mapping.get(c) in names), len(required)
+
+
+@st.dialog("Column mapping", width="large")
+def _mapping_dialog(fid: str) -> None:
+    """Popup for one file. Picking columns only redraws this popup; the page updates when you press Save."""
+    info = files[fid]
+    names = info.get("column_names") or []
+    required = _required_for(fid)
+    current = mapping_state.get(fid, {})
+    by_name = {_norm(n): n for n in names}
+    token = info.get("upload_id") or info.get("filename")
+
+    st.markdown(f"**{NAMES.get(fid, fid)}** · {info.get('filename')}")
+    st.caption("Columns with the same name are already matched. Change the ones that aren't right, then press Save.")
+
+    options = ["Select column"] + names
+    grid = st.columns(2)
+    chosen = {}
+    for i, col in enumerate(required):
+        start = current.get(col) if current.get(col) in names else by_name.get(_norm(col))
+        pick = grid[i % 2].selectbox(
+            col, options, index=options.index(start) if start in options else 0, key=f"map_{fid}_{col}_{token}",
+        )
+        if pick != options[0]:
+            chosen[col] = pick
+
+    reused = {v for v in chosen.values() if list(chosen.values()).count(v) > 1}
+    if reused:
+        st.warning("One source column is mapped to more than one field: " + ", ".join(sorted(reused)))
+    missing = [c for c in required if c not in chosen]
+    if missing:
+        st.caption(f"Still to map: {', '.join(missing)}")
+
+    if st.button("Save mapping", type="primary", use_container_width=True, key=f"map_save_{fid}"):
+        mapping_state[fid] = chosen
+        try:
+            upload_json(MAPPING_PATH, mapping_state)
+        except Exception as exc:
+            st.error(f"Couldn't save the mapping to the Volume: {exc}")
+            return
+        st.rerun()        # closes the popup and refreshes the quarter list and the Run button
+
+
 def _upload_row(fid: str, title: str, note: str) -> None:
-    """One file per row: the white box (name, description, sample input) on the left, the file picker on the right."""
+    """One file per row: the white box (name, description, sample input) on the left; picker and Map columns on the right."""
     spec = FILES_BY_ID[fid]
     box, picker = st.columns([1, 1.75], gap="medium", vertical_alignment="center")
 
@@ -225,10 +295,12 @@ def _upload_row(fid: str, title: str, note: str) -> None:
             sample_input_button(fid)
 
     with picker:
-        picked = st.file_uploader(
-            f"Browse {title}", type=spec["extensions"],
-            key=f"{fid}_{versions.get(fid, 0)}", label_visibility="collapsed",
-        )
+        drop, side = st.columns([3.2, 1], gap="small", vertical_alignment="center")
+        with drop:
+            picked = st.file_uploader(
+                f"Browse {title}", type=spec["extensions"],
+                key=f"{fid}_{versions.get(fid, 0)}", label_visibility="collapsed",
+            )
         if picked is not None:
             previous = files.get(fid)
             if previous is None or previous.get("upload_id") != upload_id_of(picked):
@@ -242,7 +314,21 @@ def _upload_row(fid: str, title: str, note: str) -> None:
                     st.error(f"Couldn't save {picked.name}: {exc}")
 
         info = files.get(fid)
-        if info and info.get("path"):
+        has_file = bool(info and info.get("path"))
+        if has_file:
+            _auto_map(fid)
+
+        with side:
+            if st.button("Map columns", key=f"map_open_{fid}", disabled=not has_file, use_container_width=True):
+                for key in [k for k in st.session_state if k.startswith(f"map_{fid}_")]:
+                    del st.session_state[key]          # start from what is saved, not from an older popup
+                _mapping_dialog(fid)
+            if has_file:
+                done, total = _mapped_count(fid)
+                css = "ok" if done == total else "warn"
+                html(f'<div class="sc-map {css}">{done} of {total} mapped</div>')
+
+        if has_file:
             html(f'<div class="sc-status ok">Uploaded: <b>{escape(str(info["filename"]))}</b> · '
                  f'{int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
         else:
@@ -261,41 +347,6 @@ def _persist_mapping() -> None:
         except Exception as exc:
             st.warning(f"Couldn't save the mapping to the Volume: {exc}")
         snapshot["mapping"] = {fid: dict(m) for fid, m in mapping_state.items()}
-
-
-def _mapping_block(file_ids) -> None:
-    """Column mapping for the uploaded files of one group; columns with matching names are pre-selected."""
-    shown = [fid for fid in file_ids if fid in NEEDED and files.get(fid, {}).get("path")]
-    if not shown:
-        return
-    html('<div class="sc-sub2">Column mapping</div>')
-    for fid in shown:
-        info = files[fid]
-        required = required_columns_for(fid, cfg_now)       # includes the PLPD ICD columns while ICD is in a level
-        names = info.get("column_names") or []
-        saved_map = mapping_state.get(fid, {})
-        by_name = {_norm(n): n for n in names}
-        suggestion = {c: saved_map.get(c) or by_name.get(_norm(c)) for c in required}
-        done_n = sum(1 for c in required if suggestion.get(c) in names)
-
-        with st.expander(f"{NAMES.get(fid, fid)}: {done_n} of {len(required)} columns mapped",
-                         expanded=done_n < len(required)):
-            grid = st.columns(2)
-            chosen = {}
-            for i, col in enumerate(required):
-                options = ["Select column"] + names
-                current_col = suggestion.get(col)
-                idx = options.index(current_col) if current_col in options else 0
-                pick = grid[i % 2].selectbox(
-                    col, options, index=idx, key=f"map_{fid}_{col}_{info.get('upload_id') or info['filename']}",
-                )
-                if pick != options[0]:
-                    chosen[col] = pick
-            mapping_state[fid] = chosen
-
-            reused = {v for v in chosen.values() if list(chosen.values()).count(v) > 1}
-            if reused:
-                st.warning("One source column is mapped to more than one field: " + ", ".join(sorted(reused)))
 
 
 for note in profile_problems(profile):
@@ -320,9 +371,8 @@ html('<hr class="sc-divider">')
 
 # ---- input files + their mapping
 section("Input files", "Upload PLPD, ZTT and the open and closed demographics files. "
-    "Each one is saved as soon as you select it.")
+    "Each one is saved as soon as you select it. Use Map columns to check which column is which.")
 _upload_rows(CORE_FILES)
-_mapping_block([f[0] for f in CORE_FILES])
 _persist_mapping()
 
 # The period list is read from the PLPD file using its mapped columns. When the file or its mapping
@@ -365,9 +415,8 @@ html('<hr class="sc-divider">')
 
 # ---- rule files + their mapping
 section("Eligibility rule files", "Upload a file for each rule you plan to use. "
-    "Rules you leave out of the levels below don't need one.")
+    "Rules you leave out of the levels below don't need one. Map columns works the same way here.")
 _upload_rows(RULE_FILES)
-_mapping_block([f[0] for f in RULE_FILES])
 _persist_mapping()
 html('<hr class="sc-divider">')
 
