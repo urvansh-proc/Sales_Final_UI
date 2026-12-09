@@ -8,6 +8,7 @@ REQUIRED_COLUMNS = {
             "Product Name",
             "Prescription Date",
             "TRX",
+            "NRx",
             "Distribution Channel",
         ],
     },
