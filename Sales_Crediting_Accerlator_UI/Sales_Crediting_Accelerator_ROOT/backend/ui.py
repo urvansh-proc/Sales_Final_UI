@@ -100,11 +100,15 @@ def section(title: str, subtitle: str = "") -> None:
          + (f'<div class="sc-secsub">{escape(subtitle)}</div>' if subtitle else ""))
 
 
-def label_with_help(label: str, rows: list) -> None:
-    """A field label with a small ? icon. Hovering the icon opens a small table (one row per option)."""
-    body = "".join(f"<tr><td><b>{escape(k)}</b></td><td>{escape(v)}</td></tr>" for k, v in rows)
+def label_with_help(label: str, rows) -> None:
+    """A field label with a small ? icon. Hovering the icon opens a small table (one row per option),
+    or a plain sentence when `rows` is a string."""
+    if isinstance(rows, str):
+        body = f"<div>{escape(rows)}</div>"
+    else:
+        body = "<table>" + "".join(f"<tr><td><b>{escape(k)}</b></td><td>{escape(v)}</td></tr>" for k, v in rows) + "</table>"
     html(f'<div class="sc-lbl">{escape(label)}<div class="sc-q" tabindex="0">?'
-         f'<div class="sc-pop"><table>{body}</table></div></div></div>')
+         f'<div class="sc-pop">{body}</div></div></div>')
 
 
 def empty_state(icon: str, title: str, text: str) -> None:
@@ -114,6 +118,5 @@ def empty_state(icon: str, title: str, text: str) -> None:
 
 
 def footer() -> None:
-    from backend.config_manager import period_label
-    html(f'<div class="sc-foot"><span>Sales Crediting Accelerator · {escape(period_label())}</span>'
+    html('<div class="sc-foot"><span>At ProcDNA</span>'
          '<span>Source files are kept in your Unity Catalog Volume</span></div>')
