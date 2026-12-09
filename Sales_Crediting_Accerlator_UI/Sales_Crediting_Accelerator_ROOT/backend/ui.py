@@ -111,6 +111,16 @@ def label_with_help(label: str, rows) -> None:
          f'<div class="sc-pop">{body}</div></div></div>')
 
 
+def title_with_help(title: str, rows) -> None:
+    """A field title (same look as a file name such as "Frozen Alignment") with the small ? popup right after it."""
+    if isinstance(rows, str):
+        body = f"<div>{escape(rows)}</div>"
+    else:
+        body = "<table>" + "".join(f"<tr><td><b>{escape(k)}</b></td><td>{escape(v)}</td></tr>" for k, v in rows) + "</table>"
+    html(f'<div class="sc-labelline"><span class="sc-ft">{escape(title)}</span><div class="sc-q" tabindex="0">?'
+         f'<div class="sc-pop">{body}</div></div></div>')
+
+
 def empty_state(icon: str, title: str, text: str) -> None:
     """Centered message with no data. `icon` is optional plain text; leave it empty for none."""
     icon_html = f'<div class="ic">{escape(icon)}</div>' if icon else ""
@@ -118,5 +128,5 @@ def empty_state(icon: str, title: str, text: str) -> None:
 
 
 def footer() -> None:
-    html('<div class="sc-foot"><span>At ProcDNA</span>'
+    html('<div class="sc-foot"><span>@ProcDNA</span>'
          '<span>Source files are kept in your Unity Catalog Volume</span></div>')
