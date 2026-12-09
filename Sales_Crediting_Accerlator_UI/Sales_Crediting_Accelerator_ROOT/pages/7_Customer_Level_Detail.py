@@ -11,7 +11,7 @@ import streamlit as st
 
 from backend.config_manager import get_config
 from backend.formatting import pretty_name, prettify, reorder_columns
-from backend.page_data import hcp_name_lookup, memo, stale_notice
+from backend.page_data import hcp_name_lookup, memo
 from backend.results_source import load_output
 from backend.run_archive import load_saved_rules
 from backend.summaries import (
@@ -20,7 +20,7 @@ from backend.summaries import (
 from backend.table_filters import apply_filters
 from backend.tables import show_table
 
-page_title("Customer level detail", "The row-level crediting output, plus the HCPs whose sales were excluded.")
+page_title("Customer level detail")
 
 output, view_id, saved = load_output(
     "Run the calculation first. The row-level detail and the excluded HCP summary show up here once a run has finished.")
@@ -28,11 +28,6 @@ output, view_id, saved = load_output(
 df = output["df"]
 mapping = st.session_state.get("column_mapping", {})
 found = detect_columns(df, mapping)
-
-if not view_id:
-    notice = stale_notice(output)
-    if notice:
-        st.warning(notice)
 
 rules_used = (load_saved_rules(view_id) if view_id else None) or get_config()
 # filters start empty whenever the output changes or another run is opened
