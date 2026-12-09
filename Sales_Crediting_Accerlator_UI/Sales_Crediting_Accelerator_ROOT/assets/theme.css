@@ -41,7 +41,10 @@ a[data-testid="stPageLink-NavLink"]:hover{background:#12296f!important}
 a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-side-2)!important; box-shadow:inset 3px 0 0 var(--sc-accent)}
 
 /* ---------- Top bar ---------- */
-.sc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:.9rem}
+.sc-top{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:.6rem}
+.sc-topleft{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.sc-pagename{font-size:.95rem;font-weight:600;color:var(--sc-ink)}
+.sc-apptitle{font-size:clamp(1.5rem, 1.2rem + .9vw, 2.2rem);font-weight:700;color:var(--sc-primary-dark);letter-spacing:-.015em;line-height:1.1;text-align:right}
 .sc-toplogo{display:none;margin-bottom:.55rem}
 .sc-toplogo img{height:2.9rem;width:auto;display:block}
 .sc-toplogo{display:none!important}
@@ -53,7 +56,7 @@ a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-sid
 /* ---------- Titles + sections ---------- */
 .sc-eyebrow{color:var(--sc-primary-2);font-size:.85rem;font-weight:600;margin-bottom:.25rem}
 .sc-title{font-size:clamp(1.7rem, 1.3rem + 1vw, 2.5rem);font-weight:600;letter-spacing:0;margin:0 0 .35rem;color:var(--sc-ink);line-height:1.15}
-.sc-sub{color:var(--sc-muted);font-size:1rem;margin-bottom:1.5rem;max-width:62rem}
+.sc-sub{color:var(--sc-muted);font-size:.95rem;margin:0 0 1.2rem;max-width:62rem}
 .sc-sec{display:flex;gap:.7rem;align-items:baseline;margin:1.8rem 0 .25rem}
 .sc-sub2{font-size:.95rem;font-weight:650;color:var(--sc-ink);margin:1.2rem 0 .5rem}
 .sc-sec .t{font-size:1.15rem;font-weight:600;color:var(--sc-ink)}
@@ -140,3 +143,35 @@ div[data-testid="stAlert"]{border-radius:6px}
   .sc-title{font-size:1.6rem}
   .sc-kpis{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
 }
+
+/* ---------- Configure page: borderless file rows ---------- */
+.sc-ft{font-weight:700;font-size:1rem;color:var(--sc-ink);line-height:1.25}
+.sc-fd{color:var(--sc-muted);font-size:.85rem;margin:.05rem 0 .3rem;line-height:1.35}
+.sc-status{font-size:.82rem;margin:0;color:var(--sc-muted)}
+.sc-status .sc-map{margin:0;font-size:.82rem}
+/* the marker hides itself; the button right after it becomes the small Sample Input button */
+.element-container:has(.sc-samp-mark), [data-testid="stElementContainer"]:has(.sc-samp-mark){display:none!important}
+.element-container:has(.sc-samp-mark) + .element-container button,
+[data-testid="stElementContainer"]:has(.sc-samp-mark) + [data-testid="stElementContainer"] button{
+  font-size:.74rem!important;padding:.1rem .55rem!important;min-height:1.7rem!important;line-height:1.2!important}
+/* compact upload field and Map columns button */
+div[data-testid="stFileUploaderDropzone"]{padding:.45rem .8rem!important}
+div[data-testid="stFileUploaderDropzone"] small{font-size:.72rem}
+[data-testid="stFileUploader"] section + div, [data-testid="stFileUploaderFile"]{margin-top:.2rem}
+button[kind="secondary"]{min-height:2rem}
+
+/* ---------- field label with a ? popup ---------- */
+.sc-lbl{display:flex;align-items:center;gap:.45rem;font-weight:600;font-size:.92rem;color:var(--sc-ink);margin:.2rem 0 .1rem}
+.sc-q{position:relative;display:inline-flex;align-items:center;justify-content:center;width:1.1rem;height:1.1rem;border-radius:50%;
+  border:1px solid var(--sc-primary-2);color:var(--sc-primary-2);font-size:.72rem;font-weight:700;cursor:help;line-height:1;outline:none}
+.sc-pop{display:none;position:absolute;left:1.6rem;top:-.5rem;z-index:1000;width:max-content;min-width:20rem;max-width:30rem;background:#fff;
+  border:1px solid var(--sc-line);border-radius:6px;box-shadow:0 8px 22px rgba(11,27,63,.18);padding:.45rem .6rem;cursor:default;font-weight:400;text-align:left}
+.sc-q:hover .sc-pop, .sc-q:focus .sc-pop{display:block}
+.sc-pop table{border-collapse:collapse;width:100%;font-size:.8rem}
+.sc-pop td{padding:.32rem .45rem;border-bottom:1px solid #e5edf9;vertical-align:top;color:var(--sc-ink);line-height:1.35;text-align:left}
+.sc-pop tr:last-child td{border-bottom:0}
+.sc-pop td:first-child{white-space:nowrap;color:var(--sc-primary-dark)}
+.sc-fixh{min-height:2.9rem}
+/* long filter names stay readable inside the level pickers */
+span[data-baseweb="tag"]{max-width:100%!important}
+span[data-baseweb="tag"] span{max-width:none!important}
