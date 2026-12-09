@@ -4,6 +4,7 @@ from backend.ui import footer, html, label_with_help, section, setup_page
 
 setup_page("Business rule Configuration")
 
+import base64
 import calendar
 import re
 from datetime import date
@@ -22,7 +23,8 @@ from backend.data_profile import get_profile, period_options, profile_problems
 from backend.databricks_client import upload_json
 from backend.output_manager import clear_output
 from backend.run_archive import archive_run
-from backend.sample_templates import sample_input_button
+from backend.sample_templates import XLSX_MIME, sample_xlsx
+from config.sample_columns import SAMPLE_COLUMNS
 from backend.upload_manager import UploadProblem, save_upload, upload_id_of
 from config.required_files import REQUIRED_FILES
 from config.settings import MAPPING_PATH
@@ -53,6 +55,9 @@ RULE_CARDS = [
      "Filter prescription based on the distribution channel / Class of trade"),
 ]
 FILE_OF_RULE = {f["id"]: f["file"] for f in FILTERS}
+# Names as the person sees them on the page (used in the "can't run yet" messages).
+UI_NAMES = {fid: title for fid, title, _ in CORE_FILES + DEMOGRAPHICS}
+UI_NAMES.update({FILE_OF_RULE[rid]: title for rid, title, _ in RULE_CARDS})
 
 # Text of the ? popups
 TIME_PERIOD_HELP = [
@@ -260,14 +265,19 @@ def _two_cols():
     return left, right
 
 
+def _sample_link(fid: str) -> str:
+    """Blue 'Sample Input' link that downloads the blank column-header Excel file (no server round trip)."""
+    if fid not in SAMPLE_COLUMNS:
+        return ""
+    data = base64.b64encode(sample_xlsx(fid)).decode()
+    name = NAMES.get(fid, fid).replace(" ", "_")
+    return (f'<a class="sc-samp" href="data:{XLSX_MIME};base64,{data}" '
+            f'download="{name}_sample_input.xlsx" title="Blank Excel file with the expected column headers">Sample Input</a>')
+
+
 def _label_row(fid: str, title: str, note: str = "") -> None:
-    """The file's name with its small Sample Input button beside it, then a one-line description."""
-    name_w = len(title) * 1.5 + 2          # the name column is only as wide as the name, so the link sits right next to it
-    name, btn, _ = st.columns([name_w, 18, max(100 - name_w - 18, 5)], vertical_alignment="center", gap="small")
-    name.markdown(f'<div class="sc-ft">{escape(title)}</div>', unsafe_allow_html=True)
-    with btn:
-        html('<span class="sc-samp-mark"></span>')      # marker: the CSS makes the next button small
-        sample_input_button(fid)
+    """The file name with its Sample Input link right after it on the same line, then a one-line description."""
+    html(f'<div class="sc-labelline"><span class="sc-ft">{escape(title)}</span>{_sample_link(fid)}</div>')
     if note:
         html(f'<div class="sc-fd">{escape(note)}</div>')
 
@@ -297,7 +307,10 @@ def _file_body(fid: str, title: str) -> None:
         _auto_map(fid)
 
     map_col, status_col = st.columns([1.3, 3], vertical_alignment="center")
-    if map_col.button("Map columns", key=f"map_open_{fid}", disabled=not has_file, use_container_width=True):
+    with map_col:
+        html('<span class="sc-map-mark"></span>')          # marker: the CSS makes the next button compact
+        open_map = st.button("Map columns", key=f"map_open_{fid}", disabled=not has_file, use_container_width=True)
+    if open_map:
         for key in [k for k in st.session_state if k.startswith(f"map_{fid}_")]:
             del st.session_state[key]          # start from what is saved, not from an older popup
         _mapping_dialog(fid)
@@ -306,7 +319,9 @@ def _file_body(fid: str, title: str) -> None:
         if has_file:
             done, total = _mapped_count(fid)
             css = "ok" if done == total else "warn"
-            html(f'<div class="sc-status"><span class="sc-map {css}">{done} of {total} columns mapped</span>'
+            mark = "✓" if done == total else "!"
+            tail = "" if done == total else " (map the rest)"
+            html(f'<div class="sc-status"><span class="sc-map {css}">{mark} {done} of {total} columns mapped{tail}</span>'
                  f' · {int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
         else:
             html('<div class="sc-status">No file uploaded</div>')
@@ -314,7 +329,7 @@ def _file_body(fid: str, title: str) -> None:
 
 def _upload_row(fid: str, title: str, note: str) -> None:
     """One file per row: name, sample button and description on the left, upload field on the right."""
-    left, right = st.columns([2, 3], gap="large")
+    left, right = st.columns([1.5, 3], gap="large")
     with left:
         _label_row(fid, title, note)
     with right:
@@ -341,6 +356,8 @@ def _rule_card(rid: str, title: str, note: str) -> None:
     st.radio("Apply this filter", ["Yes", "No"], key=f"cfg_use_{rid}", horizontal=True, on_change=_dirty)
     if st.session_state[f"cfg_use_{rid}"] == "Yes":
         _file_body(fid, title)
+    else:
+        html('<div class="sc-off">This filter is off, so no file is needed.</div>')
 
 
 def _persist_mapping() -> None:
@@ -449,7 +466,7 @@ for col, n in zip(st.columns(3, gap="medium"), FILTER_LEVELS):
         format_func=FILTER_LABELS.get, placeholder="Choose rules", on_change=_dirty,
     )
 levels_final = clean_levels({str(n): st.session_state[f"cfg_lvl_{n}"] for n in FILTER_LEVELS})
-st.info("Current logic: " + logic_text({"levels": levels_final}))
+st.info("**Current logic:** " + logic_text({"levels": levels_final}))
 _unplaced = [FILTER_LABELS[f["id"]] for f in FILTERS
              if st.session_state[f"cfg_use_{f['id']}"] == "Yes" and f["id"] not in {r for v in levels_final.values() for r in v}]
 if _unplaced:
@@ -481,25 +498,37 @@ html('<hr class="sc-divider">')
 
 # ---- run
 section("Run crediting")
-NEEDED_NOW = needed_file_ids(current)
-uploaded_ids = [fid for fid in NEEDED_NOW if files.get(fid, {}).get("path")]
-missing_ids = [fid for fid in NEEDED_NOW if fid not in uploaded_ids]
-mapped_ok = all(
-    all(mapping_state.get(fid, {}).get(c) for c in required_columns_for(fid, current))
-    for fid in NEEDED_NOW
-)
-ready = not missing_ids and mapped_ok and period_ok and split_ok and runner.job_configured()
-
+# Everything that would stop the run, collected in one place.
+YES_RULES = [r for r in FILE_OF_RULE if st.session_state[f"cfg_use_{r}"] == "Yes"]
+REQUIRED_IDS = list(dict.fromkeys(needed_file_ids(current) + [FILE_OF_RULE[r] for r in YES_RULES]))
+problems = []
 if not runner.job_configured():
-    st.error("The Databricks job isn't linked yet. Add it as an app resource with the key `job`, then redeploy.")
-elif missing_ids:
-    st.info("Still needed: " + ", ".join(NAMES[i] for i in missing_ids) + ".")
-elif not mapped_ok:
-    st.info("Map the required columns to continue.")
+    problems.append("The Databricks job isn't linked yet. Add it as an app resource with the key job, then redeploy.")
+missing = [UI_NAMES.get(f, f) for f in REQUIRED_IDS if not files.get(f, {}).get("path")]
+if missing:
+    problems.append("Upload the missing file(s): " + ", ".join(missing) + ".")
+unmapped = []
+for fid in REQUIRED_IDS:
+    info = files.get(fid) or {}
+    if not info.get("path"):
+        continue
+    names = info.get("column_names") or []
+    gaps = [c for c in required_columns_for(fid, current) if mapping_state.get(fid, {}).get(c) not in names]
+    if gaps:
+        unmapped.append(f"{UI_NAMES.get(fid, fid)} ({', '.join(gaps)})")
+if unmapped:
+    problems.append("Map the required columns: " + "; ".join(unmapped) + ".")
+if not current["year"] or not current["quarter"]:
+    problems.append("Choose the year and quarter for this run.")
 elif not period_ok:
-    st.warning("Pick a quarter that exists in the uploaded data.")
-elif not split_ok:
-    st.warning("Open and closed credit need to add up to 100%.")
+    problems.append(f"{current['quarter']} {current['year']} isn't in the uploaded data. Pick a quarter that exists in it.")
+if not split_ok:
+    problems.append("Open and closed credit need to add up to 100%.")
+ready = not problems
+
+if problems:
+    items = "".join(f"<li>{escape(p)}</li>" for p in problems)
+    html(f'<div class="sc-warnbox"><div class="sc-warnbox-t">Can\'t run yet. Please fix the following:</div><ul>{items}</ul></div>')
 else:
     st.success(f"Ready to run {current['quarter']} {current['year']}.")
 
