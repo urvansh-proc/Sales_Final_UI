@@ -436,6 +436,7 @@ with col_credit:
         open_split, closed_split = int(saved["open_split"]), int(saved["closed_split"])   # not used for this rule
         total = int(open_split) + int(closed_split)
 split_ok = (not split_credit) or total == 100
+html('<hr class="sc-divider">')
 
 # ---- rule files + their mapping
 section("Eligibility rule files")
