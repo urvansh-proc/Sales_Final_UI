@@ -59,9 +59,9 @@ a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-sid
 .sc-sub{color:var(--sc-muted);font-size:.95rem;margin:0 0 1.2rem;max-width:62rem}
 .sc-sec{display:flex;gap:.7rem;align-items:baseline;margin:1.8rem 0 .25rem}
 .sc-sub2{font-size:.95rem;font-weight:650;color:var(--sc-ink);margin:1.2rem 0 .5rem}
-.sc-sec .t{font-size:1.15rem;font-weight:600;color:var(--sc-ink)}
+.sc-sec .t{font-size:1.45rem;font-weight:600;color:var(--sc-ink)}
 .sc-secsub{color:var(--sc-muted);font-size:.97rem;line-height:1.5;margin:0 0 1rem;max-width:62rem}
-.sc-divider{border:0;border-top:1px solid var(--sc-line);margin:1.5rem 0 0}
+.sc-divider{border:0;border-top:1.5px solid #a3b6d6;margin:1.5rem 0 0}
 
 /* ---------- Cards ---------- */
 .sc-card{background:var(--sc-card);border:1px solid var(--sc-line);border-radius:6px;padding:1rem 1.1rem;margin-bottom:.6rem;box-shadow:var(--sc-shadow)}
@@ -145,15 +145,18 @@ div[data-testid="stAlert"]{border-radius:6px}
 }
 
 /* ---------- Configure page: borderless file rows ---------- */
-.sc-ft{font-weight:700;font-size:1rem;color:var(--sc-ink);line-height:1.25}
+.sc-ft{font-weight:700;font-size:1.05rem;color:var(--sc-ink);line-height:1.25;white-space:nowrap}
 .sc-fd{color:var(--sc-muted);font-size:.85rem;margin:.05rem 0 .3rem;line-height:1.35}
 .sc-status{font-size:.82rem;margin:0;color:var(--sc-muted)}
 .sc-status .sc-map{margin:0;font-size:.82rem}
 /* the marker hides itself; the button right after it becomes the small Sample Input button */
 .element-container:has(.sc-samp-mark), [data-testid="stElementContainer"]:has(.sc-samp-mark){display:none!important}
 .element-container:has(.sc-samp-mark) + .element-container button,
-[data-testid="stElementContainer"]:has(.sc-samp-mark) + [data-testid="stElementContainer"] button{
-  font-size:.74rem!important;padding:.1rem .55rem!important;min-height:1.7rem!important;line-height:1.2!important}
+[data-testid="stElementContainer"]:has(.sc-samp-mark) + [data-testid="stElementContainer"] button{background:transparent!important;border:0!important;box-shadow:none!important;padding:0 .15rem!important;min-height:0!important;height:auto!important;color:var(--sc-primary-2)!important;font-size:.8rem!important;font-weight:600!important;line-height:1.2!important}
+.element-container:has(.sc-samp-mark) + .element-container button:hover,
+[data-testid="stElementContainer"]:has(.sc-samp-mark) + [data-testid="stElementContainer"] button:hover{background:transparent!important;border:0!important;color:var(--sc-primary-dark)!important;text-decoration:underline}
+.element-container:has(.sc-samp-mark) + .element-container button p,
+[data-testid="stElementContainer"]:has(.sc-samp-mark) + [data-testid="stElementContainer"] button p{font-size:.8rem!important;color:inherit!important;font-weight:600!important}
 /* compact upload field and Map columns button */
 div[data-testid="stFileUploaderDropzone"]{padding:.45rem .8rem!important}
 div[data-testid="stFileUploaderDropzone"] small{font-size:.72rem}
@@ -175,3 +178,12 @@ button[kind="secondary"]{min-height:2rem}
 /* long filter names stay readable inside the level pickers */
 span[data-baseweb="tag"]{max-width:100%!important}
 span[data-baseweb="tag"] span{max-width:none!important}
+
+/* separators between the files, spacing between rows */
+.sc-sep{margin:1.3rem 0 1.3rem}
+.sc-rowgap{height:1.4rem}
+
+/* sidebar closed: a little room around the arrow that opens it */
+[data-testid="collapsedControl"]{top:.9rem!important;left:1rem!important}
+[data-testid="stAppViewContainer"]:has(section[data-testid="stSidebar"][aria-expanded="false"]) .block-container{
+  padding-top:3.4rem!important;padding-left:2.8rem!important}
