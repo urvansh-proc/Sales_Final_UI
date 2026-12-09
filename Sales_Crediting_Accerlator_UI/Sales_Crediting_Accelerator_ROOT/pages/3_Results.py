@@ -11,7 +11,6 @@ import streamlit as st
 
 from backend.config_manager import get_config, period_label
 from backend.formatting import prettify
-from backend.output_manager import clear_output, refresh_output
 from backend.results_source import load_output
 from backend.tables import show_table
 from backend.page_data import hcp_name_lookup, memo, stale_notice, territory_name_lookup
@@ -23,7 +22,7 @@ from backend.summaries import (
 from backend.table_filters import apply_filters
 from backend.territory_table import territory_table_html
 
-page_title("Results", "Credit totals by product, territory and HCP. Look these over before distribution.")
+page_title("Results")
 
 cleared = st.session_state.pop("_results_cleared", None)
 if cleared is not None:
@@ -39,11 +38,6 @@ output, view_id, saved = load_output(
 
 df = output["df"]
 mapping = st.session_state.get("column_mapping", {})
-
-if not view_id:
-    notice = stale_notice(output)
-    if notice:
-        st.warning(notice)
 
 rules_used = (load_saved_rules(view_id) if view_id else None) or get_config()
 quarter = quarter_bounds(rules_used.get("year"), rules_used.get("quarter"))
@@ -108,17 +102,6 @@ def _figures() -> dict:
 
 
 figures = memo("results_figures", output, _figures, extra=(str(quarter),))
-
-# ---- period / products / last updated: one quiet line
-period = (saved.get("period") or "-") if view_id else period_label()
-info = [("Period", period)]
-if figures["products"] is not None:
-    info.append(("Products", f"{figures['products']:,}"))
-if view_id:
-    info.append(("Run finished", format_time(saved.get("end_ms")) if saved.get("end_ms") else output["updated"]))
-else:
-    info.append(("Last updated", output["updated"]))
-html('<div class="sc-info">' + " &nbsp;·&nbsp; ".join(f"{escape(k)}: <b>{escape(str(v))}</b>" for k, v in info) + "</div>")
 
 by_product = figures["by_product"]
 MEASURES = (("TRX", "TRx"), ("NRX", "NRx"))
@@ -199,29 +182,6 @@ if view_id:
                   "Value": ", ".join(map(str, v)) if isinstance(v, list) else str(v)} for k, v in rules.items()]
             )
             show_table(shown, key="rules_used", sortable=False)
-else:
-    a1, a2, _ = st.columns([1, 1, 4])
-    if a1.button("Refresh", use_container_width=True):
-        refresh_output()
-        st.rerun()
-    if a2.button("Delete results", use_container_width=True):
-        st.session_state["confirm_clear_results"] = True
-
-    if st.session_state.get("confirm_clear_results"):
-        st.warning("Delete the output from the Volume? This removes the files in output/latest/ for everyone "
-                   "using the app. Uploaded files, mapping, rules and saved runs stay.")
-        y, n, _ = st.columns([1, 1, 4])
-        if y.button("Yes, delete", type="primary", use_container_width=True):
-            st.session_state.pop("confirm_clear_results", None)
-            try:
-                st.session_state["_results_cleared"] = clear_output()
-            except Exception as exc:
-                st.error(f"Couldn't delete the results: {exc}")
-                st.stop()
-            st.rerun()
-        if n.button("Cancel", use_container_width=True):
-            st.session_state.pop("confirm_clear_results", None)
-            st.rerun()
 
 # filters start empty whenever the output changes or another run is opened
 scope = f"{view_id or 'latest'}_{output.get('updated_ms')}"
