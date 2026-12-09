@@ -1,6 +1,6 @@
 """Business rule Configuration: IC quarter, input files and column mapping, territory handling, eligibility rules and levels, run."""
 
-from backend.ui import footer, html, page_title, section, setup_page
+from backend.ui import footer, html, label_with_help, section, setup_page
 
 setup_page("Business rule Configuration")
 
@@ -12,10 +12,9 @@ from html import escape
 import streamlit as st
 
 from backend import pipeline_runner as runner
-from backend.app_state import clear_files, start_new_run
 from backend.config_manager import (
     FILTERS, FILTER_LABELS, FILTER_LEVELS, LEGACY_RULES, QUARTERS, RULE_LABELS, SPLIT_CREDIT_RULE,
-    TERRITORY_RULE_LABELS, clean_levels, default_config, get_config, logic_text, needed_file_ids,
+    TERRITORY_RULE_LABELS, clean_levels, get_config, logic_text, needed_file_ids,
     period_is_valid, required_columns_for, save_config, with_derived,
 )
 from backend.data_profile import get_profile, period_options, profile_problems
@@ -32,22 +31,41 @@ mapping_state = st.session_state.setdefault("column_mapping", {})
 versions = st.session_state.setdefault("upload_key_version", {})
 FILES_BY_ID = {f["id"]: f for f in REQUIRED_FILES}
 NAMES = {f["id"]: f["display_name"] for f in REQUIRED_FILES}
+NAMES["plpd"] = "Prescription detail"
 
 # The four input files, then the four rule files (one per eligibility rule).
 CORE_FILES = [
-    ("plpd", "PLPD", "Prescription-level data for the quarter"),
+    ("plpd", "Prescription detail", "Raw Prescriber/Patient level Dispense details"),
     ("ztt", "ZTT", "ZIP to territory alignment"),
-    ("open_demographics", "Open Demographics", "HCP demographics for the open territory"),
-    ("closed_demographics", "Closed Demographics", "HCP demographics for the closed territory"),
 ]
-RULE_FILE_NOTES = {
-    "distribution": "Distribution channels to include or exclude",
-    "speciality": "Approved specialties by product",
-    "customer_list": "HCPs to include or exclude by product",
-    "icd": "Approved ICD codes",
-}
-RULE_FILES = [(f["file"], f["label"], RULE_FILE_NOTES[f["id"]]) for f in FILTERS]
-RULE_OF_FILE = {f["file"]: f["id"] for f in FILTERS}
+# HCP demographic details: two files side by side in one row.
+DEMOGRAPHICS = [
+    ("open_demographics", "Frozen Alignment", "Open demographic"),
+    ("closed_demographics", "Latest Alignment", "Closed demographic"),
+]
+# The four eligibility filters: (rule id, name, description). Two per row, each with a Yes / No switch.
+RULE_CARDS = [
+    ("speciality", "HCP specialty based filtration", "Filtration based on approved specialties by Product"),
+    ("customer_list", "Exception HCP's", "HCP list treated as exception"),
+    ("icd", "Indication Code based filter", "Filter the dispense based on ICD codes"),
+    ("distribution", "Distribution channel based filter",
+     "Filter prescription based on the distribution channel / Class of trade"),
+]
+FILE_OF_RULE = {f["id"]: f["file"] for f in FILTERS}
+
+# Text of the ? popups
+TIME_PERIOD_HELP = [
+    ("AND", "Specialty has to be approved in both Frozen and Latest alignment"),
+    ("OR", "Specialty has to be approved in either Frozen or Latest alignment"),
+    ("Frozen Alignment", "Specialty has to be approved in the Frozen alignment only"),
+    ("Latest Alignment", "Specialty has to be approved in the Latest alignment only"),
+]
+CREDITING_RULE_HELP = [
+    ("AND - Splitting Credit", "Credit is split between the territories using the splitting percentage"),
+    ("OR - Double Crediting", "Credit goes to both territories"),
+    ("Frozen Alignment", "Credit goes only to the Frozen alignment territory"),
+    ("Latest Alignment", "Credit goes only to the Latest alignment territory"),
+]
 
 # ------------------------------------------------------------------ run in progress / finished
 run = runner.get_run()
@@ -72,56 +90,6 @@ if run and not run.get("handled"):
         st.switch_page("pages/3_Results.py")
     reason = run["result"] or run["state"]
     st.session_state["_run_failure"] = (f"The run failed ({reason}). {run['message']}", run.get("url"))
-
-# ------------------------------------------------------------------ title + start over
-left, right = st.columns([3, 2])
-with left:
-    page_title("Business rule Configuration", "Pick the IC quarter, upload your files, set the eligibility rules and run the calculation.")
-with right:
-    st.write("")
-    b_files, b_new = st.columns(2)
-    if b_files.button("Clear files", use_container_width=True):
-        st.session_state["confirm_clear_files"] = True
-    if b_new.button("Start new run", use_container_width=True):
-        st.session_state["confirm_new_run"] = True
-
-done = st.session_state.pop("_new_run_done", None)
-if done:
-    st.success(f"Fresh start. Removed {done['uploads']} uploaded file(s) and {done['output']} result file(s), "
-               "and cleared the rules and mapping.")
-
-if st.session_state.get("confirm_clear_files"):
-    st.warning("Delete all uploaded files and the column mapping from the Volume? Your rules and results stay as they are.")
-    y, n, _ = st.columns([1.3, 1, 3])
-    if y.button("Yes, delete files", type="primary", use_container_width=True):
-        st.session_state.pop("confirm_clear_files", None)
-        try:
-            clear_files()
-        except Exception as exc:
-            st.error(f"Couldn't delete the files: {exc}")
-            st.stop()
-        st.rerun()
-    if n.button("Cancel", use_container_width=True, key="cancel_clear_files"):
-        st.session_state.pop("confirm_clear_files", None)
-        st.rerun()
-
-if st.session_state.get("confirm_new_run"):
-    st.warning(
-        "Start a new run? This permanently removes the uploaded files, column mapping, saved rules and results "
-        "from the Volume for everyone using the app. Past runs stay in Run history."
-    )
-    y, n, _ = st.columns([1.3, 1, 3])
-    if y.button("Yes, delete everything", type="primary", use_container_width=True):
-        st.session_state.pop("confirm_new_run", None)
-        try:
-            st.session_state["_new_run_done"] = start_new_run()
-        except Exception as exc:
-            st.error(f"Couldn't clear the run: {exc}")
-            st.stop()
-        st.rerun()
-    if n.button("Cancel", use_container_width=True):
-        st.session_state.pop("confirm_new_run", None)
-        st.rerun()
 
 failure = st.session_state.get("_run_failure")
 if failure:
@@ -166,10 +134,20 @@ _ensure("cfg_closed", int(saved["closed_split"]))
 for _n in FILTER_LEVELS:
     _ensure(f"cfg_lvl_{_n}", list(saved["levels"][str(_n)]))
 
-# A rule sits in one level only: keep the first level it appears in.
+# Yes / No for each filter. Saved with the rules; an older save falls back to "is the rule in a level".
+_placed = {r for _n in FILTER_LEVELS for r in saved["levels"][str(_n)]}
+_applied = saved.get("apply_filters")
+for _f in FILTERS:
+    _on = (_f["id"] in _applied) if isinstance(_applied, list) else (_f["id"] in _placed)
+    _ensure(f"cfg_use_{_f['id']}", "Yes" if _on else "No")
+
+# A rule sits in one level only: keep the first level it appears in. A filter answered No is left out.
 _taken = set()
 for _n in FILTER_LEVELS:
-    st.session_state[f"cfg_lvl_{_n}"] = [r for r in st.session_state[f"cfg_lvl_{_n}"] if r not in _taken]
+    st.session_state[f"cfg_lvl_{_n}"] = [
+        r for r in st.session_state[f"cfg_lvl_{_n}"]
+        if r not in _taken and st.session_state[f"cfg_use_{r}"] == "Yes"
+    ]
     _taken |= set(st.session_state[f"cfg_lvl_{_n}"])
 
 # What the levels hold right now decides which files and columns are needed.
@@ -181,19 +159,6 @@ NEEDED = needed_file_ids(cfg_now)
 def _dirty() -> None:
     """Runs only when the user changes a field (not when a field is re-filled)."""
     st.session_state["_cfg_dirty"] = True
-
-
-def _reset_rules() -> None:
-    """Back to the defaults."""
-    fresh = default_config(profile=profile)
-    for key in [k for k in st.session_state if k.startswith("cfg_")]:
-        del st.session_state[key]
-    st.session_state["_cfg_dirty"] = False
-    st.session_state["config"] = fresh
-    try:
-        save_config(fresh)
-    except Exception:
-        pass
 
 
 def _quarter_dates(year, quarter):
@@ -283,57 +248,86 @@ def _mapping_dialog(fid: str) -> None:
         st.rerun()        # closes the popup and refreshes the quarter list and the Run button
 
 
-def _upload_row(fid: str, title: str, note: str) -> None:
-    """One bordered box per file. Everything sits in one column: name, description, sample input, picker, Map columns."""
-    spec = FILES_BY_ID[fid]
-
-    with st.container(border=True):
-        html(f'<div class="sc-ft">{escape(title)}</div><div class="sc-fd">{escape(note)}</div>')
+def _label_row(fid: str, title: str, note: str = "") -> None:
+    """The file's name with its small Sample Input button beside it, then a one-line description."""
+    name, btn = st.columns([5, 3], vertical_alignment="center")
+    name.markdown(f'<div class="sc-ft">{escape(title)}</div>', unsafe_allow_html=True)
+    with btn:
+        html('<span class="sc-samp-mark"></span>')      # marker: the CSS makes the next button small
         sample_input_button(fid)
+    if note:
+        html(f'<div class="sc-fd">{escape(note)}</div>')
 
-        picked = st.file_uploader(
-            f"Browse {title}", type=spec["extensions"],
-            key=f"{fid}_{versions.get(fid, 0)}", label_visibility="collapsed",
-        )
-        if picked is not None:
-            previous = files.get(fid)
-            if previous is None or previous.get("upload_id") != upload_id_of(picked):
-                try:
-                    with st.spinner(f"Uploading {picked.name}..."):
-                        save_upload(fid, picked, files, mapping_state)
-                except UploadProblem as exc:
-                    st.error(f"{exc}")
-                except Exception as exc:
-                    files.pop(fid, None)
-                    st.error(f"Couldn't save {picked.name}: {exc}")
 
-        info = files.get(fid)
-        has_file = bool(info and info.get("path"))
-        if has_file:
-            _auto_map(fid)
+def _file_body(fid: str, title: str) -> None:
+    """Upload field, then the Map columns button and the mapping / size status. No border or box."""
+    spec = FILES_BY_ID[fid]
+    picked = st.file_uploader(
+        f"Browse {title}", type=spec["extensions"],
+        key=f"{fid}_{versions.get(fid, 0)}", label_visibility="collapsed",
+    )
+    if picked is not None:
+        previous = files.get(fid)
+        if previous is None or previous.get("upload_id") != upload_id_of(picked):
+            try:
+                with st.spinner(f"Uploading {picked.name}..."):
+                    save_upload(fid, picked, files, mapping_state)
+            except UploadProblem as exc:
+                st.error(f"{exc}")
+            except Exception as exc:
+                files.pop(fid, None)
+                st.error(f"Couldn't save {picked.name}: {exc}")
 
-        if st.button("Map columns", key=f"map_open_{fid}", disabled=not has_file, use_container_width=True):
-            for key in [k for k in st.session_state if k.startswith(f"map_{fid}_")]:
-                del st.session_state[key]          # start from what is saved, not from an older popup
-            _mapping_dialog(fid)
+    info = files.get(fid)
+    has_file = bool(info and info.get("path"))
+    if has_file:
+        _auto_map(fid)
 
+    map_col, status_col = st.columns([1.3, 3], vertical_alignment="center")
+    if map_col.button("Map columns", key=f"map_open_{fid}", disabled=not has_file, use_container_width=True):
+        for key in [k for k in st.session_state if k.startswith(f"map_{fid}_")]:
+            del st.session_state[key]          # start from what is saved, not from an older popup
+        _mapping_dialog(fid)
+
+    with status_col:
         if has_file:
             done, total = _mapped_count(fid)
             css = "ok" if done == total else "warn"
-            html(f'<div class="sc-map {css}">{done} of {total} columns mapped</div>')
-            html(f'<div class="sc-status">{int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
+            html(f'<div class="sc-status"><span class="sc-map {css}">{done} of {total} columns mapped</span>'
+                 f' · {int(info["rows"] or 0):,} rows · {info["columns"]} columns · {info["size"]} MB</div>')
         else:
             html('<div class="sc-status">No file uploaded</div>')
 
 
+def _upload_row(fid: str, title: str, note: str) -> None:
+    """One file per row: name, sample button and description on the left, upload field on the right."""
+    left, right = st.columns([2, 3], gap="large")
+    with left:
+        _label_row(fid, title, note)
+    with right:
+        _file_body(fid, title)
+
+
 def _upload_rows(items) -> None:
-    """Two boxes per row; each box is a single column."""
-    items = list(items)
-    for i in range(0, len(items), 2):
-        cols = st.columns(2, gap="medium")
-        for col, item in zip(cols, items[i:i + 2]):
-            with col:
-                _upload_row(*item)
+    for item in items:
+        _upload_row(*item)
+
+
+def _demographic_pair() -> None:
+    """Frozen (open) and Latest (closed) demographics side by side in one row."""
+    for col, (fid, title, note) in zip(st.columns(2, gap="large"), DEMOGRAPHICS):
+        with col:
+            _label_row(fid, title, note)
+            _file_body(fid, title)
+
+
+def _rule_card(rid: str, title: str, note: str) -> None:
+    """One filter: name + sample button, description, Yes / No, and the upload field only when Yes."""
+    fid = FILE_OF_RULE[rid]
+    _label_row(fid, title, note)
+    st.radio("Apply this filter", ["Yes", "No"], key=f"cfg_use_{rid}", horizontal=True, on_change=_dirty)
+    if st.session_state[f"cfg_use_{rid}"] == "Yes":
+        _file_body(fid, title)
 
 
 def _persist_mapping() -> None:
@@ -366,9 +360,14 @@ c_end.text_input("End Date", value=end_text, disabled=True)
 html('<hr class="sc-divider">')
 
 # ---- input files + their mapping
-section("Input files", "Upload PLPD, ZTT and the open and closed demographics files. "
-    "Each one is saved as soon as you select it. Use Map columns to check which column is which.")
+section("Input files")
 _upload_rows(CORE_FILES)
+_persist_mapping()
+html('<hr class="sc-divider">')
+
+# ---- HCP demographic details (open and closed side by side)
+section("HCP Demographic Details")
+_demographic_pair()
 _persist_mapping()
 
 # The period list is read from the PLPD file using its mapped columns. When the file or its mapping
@@ -378,56 +377,66 @@ if (period_options(profile_after), profile_problems(profile_after)) != (periods,
     st.rerun()
 html('<hr class="sc-divider">')
 
-# ---- time period for the demographic selection
-section("Time period for demographic selection",
-    "Decides which demographics file the Specialty rule uses to look up an HCP's specialty.")
-spec_rule = st.selectbox("Time period", LEGACY_RULES, key="cfg_spec_rule", on_change=_dirty,
-                         format_func=lambda v: RULE_LABELS.get(v, v))
-st.caption("AND means the specialty has to be approved in both the open and closed files. OR means either one is enough. "
-    "Frozen alignment uses only the open file, Latest alignment only the closed file.")
-html('<hr class="sc-divider">')
+# ---- time period for selection (left) and crediting conflicts (right), one row
+col_time, col_credit = st.columns(2, gap="large")
 
-# ---- crediting conflicts from in-quarter territory changes (+ split)
-section("Handling crediting conflicts", "For HCPs whose territory changed during the quarter.")
-terr_rule = st.selectbox("Territory rule", LEGACY_RULES,
-                         key="cfg_terr_rule", on_change=_dirty,
-                         format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v))
-split_credit = terr_rule == SPLIT_CREDIT_RULE     # only splitting credit needs an open/closed proportion
-if split_credit:
-    st.markdown("**Split proportion**")
-    st.caption("Set how credit is shared between the open and closed territories.")
-    c1, c2, c3 = st.columns(3)
-    c1.text_input("Split Type", value="Custom", disabled=True)
-    open_split = c2.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
-    closed_split = c3.number_input("Closed credit (%)", 0, 100, step=1, key="cfg_closed", on_change=_dirty)
-    total = int(open_split) + int(closed_split)
-    (st.success if total == 100 else st.error)(
-            f"Open + closed = {total}%" + ("" if total == 100 else ". It needs to add up to 100%."))
-else:
-    open_split, closed_split = int(saved["open_split"]), int(saved["closed_split"])   # not used for this rule
-    total = int(open_split) + int(closed_split)
+with col_time:
+    html('<div class="sc-sec"><span class="t">Time period for Selection</span></div>'
+         '<div class="sc-secsub sc-fixh">Decides which period demographics are used for HCP\'s details like specialty / ZIP.</div>')
+    label_with_help("Time period", TIME_PERIOD_HELP)
+    spec_rule = st.selectbox("Time period", LEGACY_RULES, key="cfg_spec_rule", on_change=_dirty,
+                             format_func=lambda v: RULE_LABELS.get(v, v), label_visibility="collapsed")
+
+with col_credit:
+    html('<div class="sc-sec"><span class="t">Handling Crediting Conflicts</span></div>'
+         '<div class="sc-secsub sc-fixh">Decides the credit distribution among territories for the transferred HCP\'s.</div>')
+    label_with_help("Crediting Rule", CREDITING_RULE_HELP)
+    terr_rule = st.selectbox("Crediting Rule", LEGACY_RULES, key="cfg_terr_rule", on_change=_dirty,
+                             format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v), label_visibility="collapsed")
+    split_credit = terr_rule == SPLIT_CREDIT_RULE     # only splitting credit needs an open/closed proportion
+    if split_credit:
+        st.markdown("**Split proportion**")
+        st.caption("Set how credit is shared between the open and closed territories.")
+        c1, c2, c3 = st.columns(3)
+        c1.text_input("Split Type", value="Custom", disabled=True)
+        open_split = c2.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
+        closed_split = c3.number_input("Closed credit (%)", 0, 100, step=1, key="cfg_closed", on_change=_dirty)
+        total = int(open_split) + int(closed_split)
+        (st.success if total == 100 else st.error)(
+                f"Open + closed = {total}%" + ("" if total == 100 else ". It needs to add up to 100%."))
+    else:
+        open_split, closed_split = int(saved["open_split"]), int(saved["closed_split"])   # not used for this rule
+        total = int(open_split) + int(closed_split)
 split_ok = (not split_credit) or total == 100
 html('<hr class="sc-divider">')
 
 # ---- rule files + their mapping
-section("Eligibility rule files", "Upload a file for each rule you plan to use. "
-    "Rules you leave out of the levels below don't need one. Map columns works the same way here.")
-_upload_rows(RULE_FILES)
+section("Eligibility rule files")
+for _pair in (RULE_CARDS[:2], RULE_CARDS[2:]):
+    for _col, _card in zip(st.columns(2, gap="large"), _pair):
+        with _col:
+            _rule_card(*_card)
 _persist_mapping()
 html('<hr class="sc-divider">')
 
 # ---- levels
-section("Eligibility levels",
+section("Set Filtration Priority",
     "Put each rule in a level. A sale clears a level if it meets any rule in it (OR), and it's eligible "
     "only when it clears every level (AND). A rule can sit in one level only.")
 for col, n in zip(st.columns(3, gap="medium"), FILTER_LEVELS):
     elsewhere = {r for m in FILTER_LEVELS if m != n for r in st.session_state[f"cfg_lvl_{m}"]}
     col.multiselect(
-        f"Level {n}", [f["id"] for f in FILTERS if f["id"] not in elsewhere], key=f"cfg_lvl_{n}",
+        f"Level {n}", [f["id"] for f in FILTERS
+                       if f["id"] not in elsewhere and st.session_state[f"cfg_use_{f['id']}"] == "Yes"],
+        key=f"cfg_lvl_{n}",
         format_func=FILTER_LABELS.get, placeholder="Choose rules", on_change=_dirty,
     )
 levels_final = clean_levels({str(n): st.session_state[f"cfg_lvl_{n}"] for n in FILTER_LEVELS})
 st.info("Current logic: " + logic_text({"levels": levels_final}))
+_unplaced = [FILTER_LABELS[f["id"]] for f in FILTERS
+             if st.session_state[f"cfg_use_{f['id']}"] == "Yes" and f["id"] not in {r for v in levels_final.values() for r in v}]
+if _unplaced:
+    st.caption("Not applied yet, because it isn't in a level: " + ", ".join(_unplaced) + ".")
 
 current = {
     "year": str(year).strip(), "quarter": quarter,
@@ -435,6 +444,7 @@ current = {
     "territory_rule": terr_rule, "speciality_rule": spec_rule,
     "levels": levels_final,
     "open_split": int(open_split), "closed_split": int(closed_split),
+    "apply_filters": [f["id"] for f in FILTERS if st.session_state[f"cfg_use_{f['id']}"] == "Yes"],
 }
 current = with_derived(current)
 period_ok = period_is_valid(current, profile_after)
@@ -477,8 +487,7 @@ elif not split_ok:
 else:
     st.success(f"Ready to run {current['quarter']} {current['year']}.")
 
-b1, _, b2 = st.columns([1, 2, 1])
-b1.button("Reset rules", on_click=_reset_rules, use_container_width=True)
+_, b2 = st.columns([3, 1])
 if b2.button("Run crediting", type="primary", disabled=not ready, use_container_width=True):
     try:
         save_config(current)
