@@ -88,22 +88,28 @@ def setup_page(title: str) -> None:
     files = st.session_state.get("uploaded_files", {})
     needed = needed_file_ids(get_config())
     uploaded = sum(1 for fid in needed if files.get(fid, {}).get("path"))
-    logo = logo_uri()
-    top_logo = f'<div class="sc-toplogo"><img src="{logo}" alt="ProcDNA"></div>' if logo else ""
-    html(f'<div class="sc-top"><div>{top_logo}<div class="sc-crumb">Sales Crediting Accelerator'
-         f'<b>{escape(title)}</b></div></div><div class="sc-chips">'
+    html(f'<div class="sc-top"><div class="sc-topleft"><span class="sc-pagename">{escape(title)}</span>'
          f'<span class="sc-chip dot">{escape(period_label())}</span>'
-         f'<span class="sc-chip">{uploaded}/{len(needed)} files</span></div></div><hr class="sc-hr">')
+         f'<span class="sc-chip">{uploaded}/{len(needed)} files</span></div>'
+         '<div class="sc-apptitle">Sales Crediting Accelerator</div></div><hr class="sc-hr">')
 
 
-def page_title(title: str, subtitle: str) -> None:
-    html(f'<div class="sc-eyebrow">Sales Crediting Accelerator</div>'
-         f'<div class="sc-title">{escape(title)}</div><div class="sc-sub">{escape(subtitle)}</div>')
+def page_title(title: str, subtitle: str = "") -> None:
+    """The page name now sits in the top bar (setup_page), so only the short description is drawn here."""
+    if subtitle:
+        html(f'<div class="sc-sub">{escape(subtitle)}</div>')
 
 
 def section(title: str, subtitle: str = "") -> None:
     html(f'<div class="sc-sec"><span class="t">{escape(title)}</span></div>'
          + (f'<div class="sc-secsub">{escape(subtitle)}</div>' if subtitle else ""))
+
+
+def label_with_help(label: str, rows: list) -> None:
+    """A field label with a small ? icon. Hovering the icon opens a small table (one row per option)."""
+    body = "".join(f"<tr><td><b>{escape(k)}</b></td><td>{escape(v)}</td></tr>" for k, v in rows)
+    html(f'<div class="sc-lbl">{escape(label)}<div class="sc-q" tabindex="0">?'
+         f'<div class="sc-pop"><table>{body}</table></div></div></div>')
 
 
 def empty_state(icon: str, title: str, text: str) -> None:
