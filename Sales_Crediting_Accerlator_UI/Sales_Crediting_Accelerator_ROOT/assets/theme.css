@@ -35,7 +35,7 @@ section[data-testid="stSidebar"] > div{background:var(--sc-side)!important}
 .sc-side-foot{font-size:.8rem;line-height:1.5;color:#9fb3e3!important;margin-top:1.6rem;padding-top:1rem;border-top:1px solid var(--sc-side-line)}
 .sc-side-foot b{color:#dbe6fb!important}
 a[data-testid="stPageLink-NavLink"]{display:flex!important;align-items:center;gap:.7rem;padding:.55rem .8rem!important;border-radius:10px;text-decoration:none!important;border:0!important;transition:background .15s}
-a[data-testid="stPageLink-NavLink"] p{color:#dbe6fb!important;font-size:.95rem;font-weight:600;margin:0;line-height:1.3}
+a[data-testid="stPageLink-NavLink"] p{color:#dbe6fb!important;font-size:.95rem;font-weight:600;margin:0;line-height:1.3;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 a[data-testid="stPageLink-NavLink"]:hover{background:#12296f!important}
 a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-side-2)!important; box-shadow:inset 3px 0 0 var(--sc-accent)}
 
@@ -65,7 +65,9 @@ a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-sid
 .sc-card p{margin:0;color:var(--sc-muted);font-size:.82rem}
 .sc-status{font-size:.88rem;margin:.4rem 0 .2rem;color:var(--sc-muted)}
 /* upload row: white box (name, note, sample input) on the left, file picker on the right */
-div[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-filebox){background:#fff;border:1px solid var(--sc-line)!important;border-radius:14px;box-shadow:var(--sc-shadow);padding:.55rem .65rem}
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.sc-filebox):not(:has(div[data-testid="stVerticalBlockBorderWrapper"] .sc-filebox)){background:#fff;border:1px solid var(--sc-line)!important;border-radius:14px;box-shadow:var(--sc-shadow);padding:.55rem .65rem}
+.sc-map{font-size:.85rem;font-weight:600;margin-top:.35rem;text-align:center}
+.sc-map.ok{color:var(--sc-good)} .sc-map.warn{color:var(--sc-warn)}
 .sc-ft{font-weight:700;font-size:1.05rem;color:var(--sc-ink);line-height:1.25}
 .sc-fd{color:var(--sc-muted);font-size:.92rem;margin:.15rem 0 .7rem;line-height:1.4}
 .sc-status.ok{color:var(--sc-good)} .sc-status b{color:var(--sc-ink)}
