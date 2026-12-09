@@ -149,14 +149,15 @@ div[data-testid="stAlert"]{border-radius:6px}
 .sc-fd{color:var(--sc-muted);font-size:.85rem;margin:.05rem 0 .3rem;line-height:1.35}
 .sc-status{font-size:.82rem;margin:0;color:var(--sc-muted)}
 .sc-status .sc-map{margin:0;font-size:.82rem}
-/* the marker hides itself; the button right after it becomes the small Sample Input button */
-.element-container:has(.sc-samp-mark), [data-testid="stElementContainer"]:has(.sc-samp-mark){display:none!important}
-.element-container:has(.sc-samp-mark) + .element-container button,
-[data-testid="stElementContainer"]:has(.sc-samp-mark) + [data-testid="stElementContainer"] button{background:transparent!important;border:0!important;box-shadow:none!important;padding:0 .15rem!important;min-height:0!important;height:auto!important;color:var(--sc-primary-2)!important;font-size:.8rem!important;font-weight:600!important;line-height:1.2!important}
-.element-container:has(.sc-samp-mark) + .element-container button:hover,
-[data-testid="stElementContainer"]:has(.sc-samp-mark) + [data-testid="stElementContainer"] button:hover{background:transparent!important;border:0!important;color:var(--sc-primary-dark)!important;text-decoration:underline}
-.element-container:has(.sc-samp-mark) + .element-container button p,
-[data-testid="stElementContainer"]:has(.sc-samp-mark) + [data-testid="stElementContainer"] button p{font-size:.8rem!important;color:inherit!important;font-weight:600!important}
+/* markers hide themselves; the button right after one is styled compact */
+.element-container:has(.sc-map-mark), [data-testid="stElementContainer"]:has(.sc-map-mark){display:none!important}
+.element-container:has(.sc-map-mark) + .element-container button,
+[data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button{
+  min-height:2rem!important;padding:.15rem .6rem!important;background:#fff!important;border:1px solid #b9cbea!important;color:var(--sc-primary-2)!important}
+.element-container:has(.sc-map-mark) + .element-container button p,
+[data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button p{font-size:.85rem!important;color:inherit!important;font-weight:600!important}
+.element-container:has(.sc-map-mark) + .element-container button:disabled,
+[data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button:disabled{opacity:.55}
 /* compact upload field and Map columns button */
 div[data-testid="stFileUploaderDropzone"]{padding:.45rem .8rem!important}
 div[data-testid="stFileUploaderDropzone"] small{font-size:.72rem}
@@ -187,3 +188,33 @@ span[data-baseweb="tag"] span{max-width:none!important}
 [data-testid="collapsedControl"]{top:.9rem!important;left:1rem!important}
 [data-testid="stAppViewContainer"]:has(section[data-testid="stSidebar"][aria-expanded="false"]) .block-container{
   padding-top:3.4rem!important;padding-left:2.8rem!important}
+
+/* ---------- readability pass ---------- */
+/* label line: file name, then the blue Sample Input link right after it */
+.sc-labelline{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin-top:.2rem}
+.sc-samp{font-size:.8rem;font-weight:600;color:var(--sc-primary-2)!important;text-decoration:none!important}
+.sc-samp:hover{text-decoration:underline!important;color:var(--sc-primary-dark)!important}
+.sc-fd{margin:.15rem 0 .6rem}
+.sc-off{color:var(--sc-muted);font-size:.85rem;font-style:italic;margin:.2rem 0 .4rem}
+
+/* clear hierarchy: section heading > file name > description > small print */
+.sc-sec{margin:1.1rem 0 .3rem}
+.sc-sec .t{font-weight:700;color:var(--sc-primary-dark);letter-spacing:-.01em}
+.sc-secsub{font-size:.93rem;margin:0 0 1.2rem}
+.sc-divider{margin:2.2rem 0 .8rem}
+.sc-sep{margin:1.3rem 0 1.3rem}
+
+/* Yes / No switch: lighter than the file names so the names stand out */
+[data-testid="stRadio"] [data-testid="stWidgetLabel"] p{font-weight:500!important;font-size:.85rem!important;color:var(--sc-muted)!important}
+[data-testid="stRadio"] label p{font-size:.95rem}
+
+/* status line under each file */
+.sc-map.ok{color:var(--sc-good)} .sc-map.warn{color:var(--sc-bad)}
+
+/* "can't run yet" box (light red) */
+.sc-warnbox{background:#fdeceb;border:1px solid #f2bcb8;border-left:4px solid #d9483f;border-radius:6px;padding:.85rem 1.1rem;margin:.5rem 0 1.1rem;color:#8a1f17}
+.sc-warnbox-t{font-weight:700;font-size:.98rem}
+.sc-warnbox ul{margin:.4rem 0 0 1.1rem;padding:0}
+.sc-warnbox li{margin:.2rem 0;font-size:.93rem;line-height:1.45}
+
+.block-container{padding-bottom:4rem!important}
