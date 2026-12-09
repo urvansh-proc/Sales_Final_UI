@@ -437,7 +437,7 @@ split_ok = (not split_credit) or total == 100
 html('<hr class="sc-divider">')
 
 # ---- rule files + their mapping
-section("Eligibility rule files")
+section("Inclusion/Exclusion Parameters")
 for _i, _pair in enumerate((RULE_CARDS[:2], RULE_CARDS[2:])):
     if _i:
         html('<div class="sc-rowgap"></div>')
@@ -447,7 +447,7 @@ for _i, _pair in enumerate((RULE_CARDS[:2], RULE_CARDS[2:])):
 _persist_mapping()
 
 # ---- levels
-section("Set Filtration Priority",
+section("Filtration Priority",
     "Put each rule in a level. A sale clears a level if it meets any rule in it (OR), and it's eligible "
     "only when it clears every level (AND). A rule can sit in one level only.")
 for col, n in zip(st.columns(3, gap="medium"), FILTER_LEVELS):
