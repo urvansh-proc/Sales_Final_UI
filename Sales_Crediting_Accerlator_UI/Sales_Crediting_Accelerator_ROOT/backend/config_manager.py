@@ -31,10 +31,10 @@ CHECK_FILES = {
 # The four eligibility rules. `id` is what is saved inside each level, `check` is the on/off key that is derived
 # from the levels (a rule is ON when it sits in a level), `file` is the input file the rule relies on.
 FILTERS = [
-    {"id": "distribution",  "check": "distribution",     "label": "Distribution List (CoT)", "file": "distribution"},
-    {"id": "speciality",    "check": "speciality_check", "label": "Specialty",               "file": "app_speciality"},
-    {"id": "customer_list", "check": "customer_list",    "label": "Customer List",           "file": "exclusion_list"},
-    {"id": "icd",           "check": "icd_check",        "label": "ICD",                     "file": "icd_approved"},
+    {"id": "distribution",  "check": "distribution",     "label": "Distribution channel based filter", "file": "distribution"},
+    {"id": "speciality",    "check": "speciality_check", "label": "HCP specialty based filtration", "file": "app_speciality"},
+    {"id": "customer_list", "check": "customer_list",    "label": "Exception HCP's",       "file": "exclusion_list"},
+    {"id": "icd",           "check": "icd_check",        "label": "Indication Code based filter", "file": "icd_approved"},
 ]
 FILTER_LABELS = {f["id"]: f["label"] for f in FILTERS}
 FILTER_LEVELS = [1, 2, 3]
