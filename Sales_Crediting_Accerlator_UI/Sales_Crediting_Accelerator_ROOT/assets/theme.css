@@ -59,7 +59,7 @@ a[data-testid="stPageLink-NavLink"][aria-current="page"]{background:var(--sc-sid
 .sc-sub{color:var(--sc-muted);font-size:.95rem;margin:0 0 1.2rem;max-width:62rem}
 .sc-sec{display:flex;gap:.7rem;align-items:baseline;margin:1.8rem 0 .25rem}
 .sc-sub2{font-size:.95rem;font-weight:650;color:var(--sc-ink);margin:1.2rem 0 .5rem}
-.sc-sec .t{font-size:1.45rem;font-weight:600;color:var(--sc-ink)}
+.sc-sec .t{font-size:1.45rem;font-weight:600;color:#111827}
 .sc-secsub{color:var(--sc-muted);font-size:.97rem;line-height:1.5;margin:0 0 1rem;max-width:62rem}
 .sc-divider{border:0;border-top:1.5px solid #a3b6d6;margin:1.5rem 0 0}
 
@@ -153,7 +153,7 @@ div[data-testid="stAlert"]{border-radius:6px}
 .element-container:has(.sc-map-mark), [data-testid="stElementContainer"]:has(.sc-map-mark){display:none!important}
 .element-container:has(.sc-map-mark) + .element-container button,
 [data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button{
-  min-height:2rem!important;padding:.15rem .6rem!important;background:#fff!important;border:1px solid #b9cbea!important;color:var(--sc-primary-2)!important}
+  min-height:2rem!important;padding:.15rem .6rem!important;background:#fff!important;border:1px solid #b9cbea!important;color:#111827!important}
 .element-container:has(.sc-map-mark) + .element-container button p,
 [data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button p{font-size:.85rem!important;color:inherit!important;font-weight:600!important}
 .element-container:has(.sc-map-mark) + .element-container button:disabled,
@@ -199,7 +199,7 @@ span[data-baseweb="tag"] span{max-width:none!important}
 
 /* clear hierarchy: section heading > file name > description > small print */
 .sc-sec{margin:1.1rem 0 .3rem}
-.sc-sec .t{font-weight:700;color:var(--sc-primary-dark);letter-spacing:-.01em}
+.sc-sec .t{font-weight:700;color:#111827;letter-spacing:-.01em}
 .sc-secsub{font-size:.93rem;margin:0 0 1.2rem}
 .sc-divider{margin:2.2rem 0 .8rem}
 .sc-sep{margin:1.3rem 0 1.3rem}
@@ -235,3 +235,10 @@ label, [data-testid="stWidgetLabel"] p, .sc-lbl{font-weight:500!important;color:
 .element-container:has(.sc-map-mark) + .element-container button:hover,
 [data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button:hover{color:var(--sc-black)!important;border-color:var(--sc-black)!important}
 .sc-q{color:var(--sc-black)!important;border-color:var(--sc-black)!important}
+
+/* all section headings and the Map columns buttons: black (extra specificity so nothing overrides them) */
+.stApp .sc-sec .t, .stApp .sc-sec span.t{color:#111827!important}
+.stApp [data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button,
+.stApp [data-testid="stElementContainer"]:has(.sc-map-mark) + [data-testid="stElementContainer"] button p,
+.stApp .element-container:has(.sc-map-mark) + .element-container button,
+.stApp .element-container:has(.sc-map-mark) + .element-container button p{color:#111827!important}
