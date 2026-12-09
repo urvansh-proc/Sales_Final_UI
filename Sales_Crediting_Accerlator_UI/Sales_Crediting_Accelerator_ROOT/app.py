@@ -266,13 +266,13 @@ def _two_cols():
 
 
 def _sample_link(fid: str) -> str:
-    """Blue '(Sample Input)' link that downloads the blank column-header Excel file (no server round trip)."""
+    """Blue '[Sample Input]' link that downloads the blank column-header Excel file (no server round trip)."""
     if fid not in SAMPLE_COLUMNS:
         return ""
     data = base64.b64encode(sample_xlsx(fid)).decode()
     name = NAMES.get(fid, fid).replace(" ", "_")
     return (f'<a class="sc-samp" href="data:{XLSX_MIME};base64,{data}" '
-            f'download="{name}_sample_input.xlsx" title="Blank Excel file with the expected column headers">(Sample Input)</a>')
+            f'download="{name}_sample_input.xlsx" title="Blank Excel file with the expected column headers">[Sample Input]</a>')
 
 
 def _label_row(fid: str, title: str, note: str = "") -> None:
@@ -423,15 +423,15 @@ with col_credit:
                              format_func=lambda v: TERRITORY_RULE_LABELS.get(v, v), label_visibility="collapsed")
     split_credit = terr_rule == SPLIT_CREDIT_RULE     # only splitting credit needs an open/closed proportion
     if split_credit:
-        st.markdown("**Split proportion**")
-        st.caption("Set how credit is shared between the open and closed territories.")
-        c1, c2, c3 = st.columns(3)
-        c1.text_input("Split Type", value="Custom", disabled=True)
+        label_with_help("Split proportion",
+                        "Set how credit is shared between the frozen and latest territories. "
+                        "The two shares must add up to 100%.")
+        c2, c3 = st.columns(2)
         open_split = c2.number_input("Open credit (%)", 0, 100, step=1, key="cfg_open", on_change=_dirty)
         closed_split = c3.number_input("Closed credit (%)", 0, 100, step=1, key="cfg_closed", on_change=_dirty)
         total = int(open_split) + int(closed_split)
-        (st.success if total == 100 else st.error)(
-                f"Open + closed = {total}%" + ("" if total == 100 else ". It needs to add up to 100%."))
+        if total != 100:      # only a red warning, nothing is shown when the shares add up to 100%
+            st.error(f"Open and closed credit need to add up to 100%. They add up to {total}% now.")
     else:
         open_split, closed_split = int(saved["open_split"]), int(saved["closed_split"])   # not used for this rule
         total = int(open_split) + int(closed_split)
