@@ -47,18 +47,18 @@ def _tables() -> None:
         show_table(shown, key=f"{scope}_rows_table", default_size=100)
 
     with tab_excl:
-        st.caption("HCPs whose sales were excluded by the inclusion/exclusion rules (Specialty, Distribution) "
-                   "within the crediting quarter.")
+        st.caption("HCPs whose sales were excluded by the inclusion/exclusion rules (Specialty, Exception HCPs, "
+                   "ICD, Distribution) within the crediting quarter.")
         quarter = quarter_bounds(rules_used.get("year"), rules_used.get("quarter"))
         table = memo("excluded_table", output, lambda: excluded_hcp_summary(df, mapping, hcp_name_lookup(), quarter),
                      extra=(str(quarter),))
         if table is None:
-            st.info("The excluded HCP summary needs an eligibility status column along with NPI, product name and TRX "
+            st.info("The excluded HCP summary needs an eligibility status column along with NPI, product name and TRx "
                     "columns, and at least one is missing.")
         elif table.empty:
             st.success("No HCPs were excluded by the inclusion/exclusion rules in this run.")
         else:
-            shown = apply_filters(table, [c for c in table.columns if c != "Excluded TRX"], f"{scope}_excluded")
+            shown = apply_filters(table, [c for c in table.columns if c != "Excluded TRx"], f"{scope}_excluded")
             show_table(prettify(shown), key=f"{scope}_excluded_table")
             if "Exclusion Reason" not in table.columns:
                 st.caption("The output has no exclusion reason column, so reasons aren't shown.")
