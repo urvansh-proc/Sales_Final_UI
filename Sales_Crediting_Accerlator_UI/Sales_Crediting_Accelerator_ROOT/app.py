@@ -189,6 +189,11 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(text).lower())
 
 
+def _shown(col: str) -> str:
+    """How a required column is written on screen. The saved mapping key does not change."""
+    return "TRx" if col == "TRX" else col
+
+
 def _required_for(fid: str) -> list:
     """Columns that must be mapped for a file (includes the PLPD ICD columns while ICD is in a level)."""
     return required_columns_for(fid, cfg_now)
@@ -237,7 +242,7 @@ def _mapping_dialog(fid: str) -> None:
     for i, col in enumerate(required):
         start = current.get(col) if current.get(col) in names else by_name.get(_norm(col))
         pick = grid[i % 2].selectbox(
-            col, options, index=options.index(start) if start in options else 0, key=f"map_{fid}_{col}_{token}",
+            _shown(col), options, index=options.index(start) if start in options else 0, key=f"map_{fid}_{col}_{token}",
         )
         if pick != options[0]:
             chosen[col] = pick
@@ -247,7 +252,7 @@ def _mapping_dialog(fid: str) -> None:
         st.warning("One source column is mapped to more than one field: " + ", ".join(sorted(reused)))
     missing = [c for c in required if c not in chosen]
     if missing:
-        st.caption(f"Still to map: {', '.join(missing)}")
+        st.caption(f"Still to map: {', '.join(map(_shown, missing))}")
 
     if st.button("Save mapping", type="primary", use_container_width=True, key=f"map_save_{fid}"):
         mapping_state[fid] = chosen
@@ -448,7 +453,7 @@ _persist_mapping()
 section("Filtration Priority",
     "Put each rule in a level. A sale clears a level if it meets any rule in it (OR), and it's eligible "
     "only when it clears every level (AND). A rule can sit in one level only.")
-for col, n in zip(st.columns(3, gap="medium"), FILTER_LEVELS):
+for col, n in zip(st.columns(len(FILTER_LEVELS), gap="medium"), FILTER_LEVELS):
     elsewhere = {r for m in FILTER_LEVELS if m != n for r in st.session_state[f"cfg_lvl_{m}"]}
     col.multiselect(
         f"Level {n}", [f["id"] for f in FILTERS
@@ -505,7 +510,7 @@ for fid in REQUIRED_IDS:
     names = info.get("column_names") or []
     gaps = [c for c in required_columns_for(fid, current) if mapping_state.get(fid, {}).get(c) not in names]
     if gaps:
-        unmapped.append(f"{UI_NAMES.get(fid, fid)} ({', '.join(gaps)})")
+        unmapped.append(f"{UI_NAMES.get(fid, fid)} ({', '.join(map(_shown, gaps))})")
 if unmapped:
     problems.append("Map the required columns: " + "; ".join(unmapped) + ".")
 if not current["year"] or not current["quarter"]:
