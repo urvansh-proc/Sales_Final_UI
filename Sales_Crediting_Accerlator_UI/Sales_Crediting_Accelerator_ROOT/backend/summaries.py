@@ -111,7 +111,7 @@ def _find_name_column(df: pd.DataFrame, word: str):
 
 
 def _hcp_table(df: pd.DataFrame, mapping, names, total_label: str, reason_col: str | None = None, trx_col: str | None = None,
-               territory_col: str | None = None, nrx_col: str | None = None, nrx_label: str = "Total NRX"):
+               territory_col: str | None = None, nrx_col: str | None = None, nrx_label: str = "Total NRx"):
     """
     Shared by the HCP summary and the excluded HCP summary: HCP ID, HCP Name, Product Name [, Territory Name]
     [, reason], total TRX [, total NRX when `nrx_col` is given].
@@ -256,7 +256,7 @@ def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | Non
             mapped = long["__terr"].map(territory_names)
             long["__terr"] = mapped.where(mapped.notna() & mapped.astype("string").str.strip().ne(""), long["__terr"])
         long["__terr"] = long["__terr"].astype("string").str.strip().replace("", pd.NA).fillna("(no territory)")
-        return _hcp_table(long, mapping, names, "Total TRX", trx_col="__credited_trx", territory_col="__terr",
+        return _hcp_table(long, mapping, names, "Total TRx", trx_col="__credited_trx", territory_col="__terr",
                           nrx_col="__credited_nrx" if nrx_columns else None)
 
     credited = credited_trx(df)
@@ -265,9 +265,9 @@ def hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict | Non
         work = df.assign(__credited_trx=credited)
         if credited_nrx is not None:
             work["__credited_nrx"] = credited_nrx
-        return _hcp_table(work, mapping, names, "Total TRX", trx_col="__credited_trx",
+        return _hcp_table(work, mapping, names, "Total TRx", trx_col="__credited_trx",
                           nrx_col="__credited_nrx" if credited_nrx is not None else None)
-    return _hcp_table(df, mapping, names, "Total TRX")
+    return _hcp_table(df, mapping, names, "Total TRx")
 
 
 def quarter_bounds(year, quarter):
@@ -315,13 +315,14 @@ def excluded_hcp_summary(df: pd.DataFrame, mapping: dict | None = None, names: d
 
     allocated = allocated_trx(rows)
     if allocated is not None:                         # excluded TRX = open TRX + closed TRX of the Not Credit rows
-        return _hcp_table(rows.assign(__allocated_trx=allocated), mapping, names, "Excluded TRX",
+        return _hcp_table(rows.assign(__allocated_trx=allocated), mapping, names, "Excluded TRx",
                           _find_first(df, ("exclusionreason",)), trx_col="__allocated_trx")
-    return _hcp_table(rows, mapping, names, "Excluded TRX", _find_first(df, ("exclusionreason",)))
+    return _hcp_table(rows, mapping, names, "Excluded TRx", _find_first(df, ("exclusionreason",)))
 
 
 def metric_names(label: str) -> list:
-    """Names of the three figures of a measure: ["Total TRX", "Filtered TRX", "Total Credits (TRX)"]."""
+    """Names of the three figures of a measure: ["Total TRx", "Filtered TRx", "Total Credits (TRx)"]."""
+    label = {"TRX": "TRx", "NRX": "NRx"}.get(label, label)          # how the measure is written on screen
     return [f"Total {label}", f"Filtered {label}", f"Total Credits ({label})"]
 
 
@@ -370,7 +371,7 @@ def product_kpis(df: pd.DataFrame, mapping: dict | None = None, period=None):
         out = part if out is None else out.merge(part, on="Product Name", how="left")
     if out is None:
         return None
-    return out.sort_values("Total TRX", ascending=False).reset_index(drop=True)
+    return out.sort_values("Total TRx", ascending=False).reset_index(drop=True)
 
 
 def product_summary(df: pd.DataFrame, mapping: dict | None = None):
@@ -383,9 +384,9 @@ def product_summary(df: pd.DataFrame, mapping: dict | None = None):
         return None
     credited = credited_trx(df)
     if credited is not None:                      # Total TRX = open TRX + closed TRX of the product's rows
-        out = credited.groupby(df[d["product"]], dropna=False).sum().rename("Total TRX").reset_index()
-        out["Total TRX"] = out["Total TRX"].round(2)
-        return out.sort_values("Total TRX", ascending=False).reset_index(drop=True)
+        out = credited.groupby(df[d["product"]], dropna=False).sum().rename("Total TRx").reset_index()
+        out["Total TRx"] = out["Total TRx"].round(2)
+        return out.sort_values("Total TRx", ascending=False).reset_index(drop=True)
     measures = [m for m in d["measures"]
                 if "terr" not in _norm(m) and not _norm(m).startswith(("open", "closed"))]
     if not measures:
@@ -509,7 +510,7 @@ def territory_summary(df: pd.DataFrame, mapping: dict | None = None, names: dict
     out = out.groupby("Territory Name", as_index=False)[value_cols].sum(min_count=1)   # same name = one row
     for c in value_cols:
         out[c] = out[c].round(2)
-    credit_cols = [c for c in value_cols if c.endswith("Total Credits (TRX)")]
+    credit_cols = [c for c in value_cols if c.endswith("Total Credits (TRx)")]
     order = out[credit_cols].sum(axis=1).sort_values(ascending=False).index
     return out.loc[order].reset_index(drop=True)
 
