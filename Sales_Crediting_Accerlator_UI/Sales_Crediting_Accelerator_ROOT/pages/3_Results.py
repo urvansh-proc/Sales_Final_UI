@@ -64,22 +64,22 @@ def _figures() -> dict:
 
     trx = []
     if total_sales is not None:
-        trx.append(("Total TRX", f"{total_sales:,.0f}"))
+        trx.append(("Total TRx", f"{total_sales:,.0f}"))
         if excl is None:                                 # output has no eligibility status / HCP columns
-            trx.append(("Filtered TRX", "-"))
+            trx.append(("Filtered TRx", "-"))
             credits_text = "-" if credited is None else f"{credited.sum():,.0f}"
         else:
-            filtered_sales = excl["Excluded TRX"].sum() if len(excl) else 0
-            trx.append(("Filtered TRX", f"{filtered_sales:,.0f}"))
+            filtered_sales = excl["Excluded TRx"].sum() if len(excl) else 0
+            trx.append(("Filtered TRx", f"{filtered_sales:,.0f}"))
             credits_text = f"{total_sales - filtered_sales:,.0f}" if credited is None else f"{credited.sum():,.0f}"
-        trx.append(("Total Credits (TRX)", credits_text))
+        trx.append(("Total Credits (TRx)", credits_text))
 
     nrx_kpis = []
     nrx = measure_totals(df, "nrx", quarter)
     if nrx is not None:
-        nrx_kpis = [("Total NRX", f"{nrx['total']:,.0f}"),
-                    ("Filtered NRX", "-" if nrx["filtered"] is None else f"{nrx['filtered']:,.0f}"),
-                    ("Total Credits (NRX)", f"{nrx['credits']:,.0f}")]
+        nrx_kpis = [("Total NRx", f"{nrx['total']:,.0f}"),
+                    ("Filtered NRx", "-" if nrx["filtered"] is None else f"{nrx['filtered']:,.0f}"),
+                    ("Total Credits (NRx)", f"{nrx['credits']:,.0f}")]
 
     # the same figures as plain numbers (total, filtered, credits) for the summary and the detail table
     num = {}
@@ -88,7 +88,7 @@ def _figures() -> dict:
             f_trx = None
             c_trx = None if credited is None else float(credited.sum())
         else:
-            f_trx = float(excl["Excluded TRX"].sum()) if len(excl) else 0.0
+            f_trx = float(excl["Excluded TRx"].sum()) if len(excl) else 0.0
             c_trx = float(total_sales - f_trx) if credited is None else float(credited.sum())
         num["TRX"] = (float(total_sales), f_trx, c_trx)
     if nrx is not None:
@@ -106,6 +106,7 @@ figures = memo("results_figures", output, _figures, extra=(str(quarter),))
 by_product = figures["by_product"]
 MEASURES = (("TRX", "TRx"), ("NRX", "NRx"))
 SEG_COLORS = ["#0b1b3f", "#5bc0eb", "#2f6fd6", "#9fb8e8", "#7a8aa8", "#c9d6ee"]
+FILTERED_COLOR, OTHER_COLOR = "#e0793a", "#b8c0cc"
 
 
 def _n(value) -> str:
@@ -131,16 +132,27 @@ def _split_block(measure: str, label: str) -> str:
             vals = _product_values(row, measure)
             if vals is not None and not pd.isna(vals[2]) and vals[2] > 0:
                 parts.append((str(row["Product Name"]), float(vals[2])))
+    colors = [SEG_COLORS[i % len(SEG_COLORS)] for i in range(len(parts))]
+    # the bar is the whole Total: credits of each product, then what the filters removed
+    total, filtered, credits = totals
+    if filtered is not None and filtered > 0:
+        parts.append(("Filtered", filtered))
+        colors.append(FILTERED_COLOR)
+    rest = total - credits - (filtered or 0)
+    if rest > 0.5:                                  # in the total, but neither credited nor filtered
+        parts.append(("Not credited (other)", rest))
+        colors.append(OTHER_COLOR)
     whole = sum(v for _, v in parts)
     bar = legend = ""
     if whole > 0:
         bar = '<div class="sc-bar">' + "".join(
-            f'<span style="width:{v / whole * 100:.2f}%;background:{SEG_COLORS[i % len(SEG_COLORS)]}"></span>'
+            f'<span style="width:{v / whole * 100:.2f}%;background:{colors[i]}"></span>'
             for i, (_, v) in enumerate(parts)) + "</div>"
         legend = '<div class="sc-legend">' + "".join(
-            f'<div><i style="background:{SEG_COLORS[i % len(SEG_COLORS)]}"></i>{escape(n)}'
-            f'<b>{v:,.0f} · {v / whole * 100:.0f}%</b></div>' for i, (n, v) in enumerate(parts)) + "</div>"
-    return (f'<div><div class="m">{label} credits</div><div class="big">{_n(totals[2])}</div>{bar}{legend}</div>')
+            f'<div><i style="background:{colors[i]}"></i>{escape(n)}'
+            f'<b>{v:,.0f} · {v / whole * 100:.1f}%</b></div>' for i, (n, v) in enumerate(parts)) + "</div>"
+    return (f'<div><div class="m">{label} credits</div><div class="big">{_n(totals[2])}</div>'
+            f'<div class="m">out of {_n(totals[0])} total {label}</div>{bar}{legend}</div>')
 
 
 blocks = "".join(_split_block(m, lab) for m, lab in MEASURES)
@@ -211,9 +223,9 @@ def _tables() -> None:
     with tab_hcp:
         table = memo("hcp_table", output, lambda: hcp_summary(df, mapping, hcp_name_lookup(), territory_name_lookup()))
         if table is None:
-            st.info("The HCP summary needs NPI, product name and TRX columns in the output, and at least one is missing.")
+            st.info("The HCP summary needs NPI, product name and TRx columns in the output, and at least one is missing.")
         else:
-            shown = apply_filters(table, [c for c in table.columns if c not in ("Total TRX", "Total NRX")], f"{scope}_hcp")
+            shown = apply_filters(table, [c for c in table.columns if c not in ("Total TRx", "Total NRx")], f"{scope}_hcp")
             show_table(memo("hcp_pretty", output, lambda: prettify(table)) if shown is table else prettify(shown),
                        key=f"{scope}_hcp_table")
             if "HCP Name" not in table.columns:
