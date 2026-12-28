@@ -37,7 +37,7 @@ FILTERS = [
     {"id": "icd",           "check": "icd_check",        "label": "Indication Code based filter", "file": "icd_approved"},
 ]
 FILTER_LABELS = {f["id"]: f["label"] for f in FILTERS}
-FILTER_LEVELS = [1, 2, 3]
+FILTER_LEVELS = [1, 2, 3, 4]      # one per rule, so all four can be combined with AND
 # Only used to fill `filter_levels` for an older version of the Databricks notebook (see with_derived).
 DEFAULT_FILTER_LEVELS = {"distribution": 1, "speciality": 2, "customer_list": 2, "icd": 3}
 
@@ -56,7 +56,7 @@ def required_columns_for(file_id: str, cfg: dict | None = None) -> list:
 def clean_levels(levels) -> dict:
     """
     {"1": [rule ids], "2": [...], "3": [...]}: only known rules, each rule in one level only
-    (the lowest level wins), and all three levels always present.
+    (the lowest level wins), and every level always present.
     """
     known = {f["id"] for f in FILTERS}
     out, seen = {str(n): [] for n in FILTER_LEVELS}, set()
