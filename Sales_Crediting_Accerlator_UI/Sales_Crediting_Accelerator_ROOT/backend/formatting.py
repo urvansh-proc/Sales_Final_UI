@@ -6,13 +6,13 @@ import pandas as pd
 
 # Words that are always written in a fixed way.
 _FIXED = {
-    "npi": "NPI", "hcp": "HCP", "trx": "TRX", "nrx": "NRX", "id": "ID", "zip": "ZIP",
+    "npi": "NPI", "hcp": "HCP", "trx": "TRx", "nrx": "NRx", "id": "ID", "zip": "ZIP",
     "ztt": "ZTT", "plpd": "PLPD", "ndc": "NDC", "cot": "CoT", "qtr": "Qtr", "terr": "Territory",
 }
 
 
 def pretty_name(name) -> str:
-    """'open_trx' / 'openTRX' / 'NPI-id' -> 'Open TRX' / 'Open TRX' / 'NPI ID'."""
+    """'open_trx' / 'openTRX' / 'NPI-id' -> 'Open TRx' / 'Open TRx' / 'NPI ID'."""
     text = str(name).strip()
     text = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", text)    # camelCase -> camel Case
     text = re.sub(r"[_\-.]+", " ", text)
